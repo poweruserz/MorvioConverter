@@ -1,35 +1,26 @@
-# File Converter
+# Compapp Converter
 
 ## Description
 
-**File Converter** is a very simple tool which allows you to convert and compress one or several file(s) using the context menu of windows explorer.
+**Compapp Converter** is a very simple tool which allows you to convert and compress one or several file(s) using the context menu of windows explorer.
 
-![File Converter Usage](Resources/FileConverterUsage.gif)
+![Compapp Converter Usage](Resources/CompappConverterUsage.gif)
 
-You can download it here: [file-converter.io](https://file-converter.io/?from=readme.md).
+Downloads are published on the [releases page](https://github.com/poweruserz/CompappConverter/releases).
 
-You can find more information about what's in File converter and how to use it on the [wiki](https://github.com/Tichau/FileConverter/wiki).
-
-## Donate
-
-File Converter is a personal open source project started in 2014. I have put hundreds of hours adding, refining and tuning File Converter with the goal of making the conversion and compression of files an easy task for everyone.
-
-You can help me by [contributing to the project](https://github.com/Tichau/FileConverter/wiki#contribute), by [making a donation](https://www.paypal.com/donate/?cmd=_donations&business=3BDWQTYTTA3D8&item_name=File+Converter+Donations&currency_code=EUR&Z3JncnB0=) or just by [saying thanks](https://saythanks.io/to/Tichau) :).
+Compapp Converter is based on [File Converter](https://github.com/Tichau/FileConverter) by Adrien Allard, and was forked from its `integration` branch in December 2026 (upstream commit `5dce6c0`, version 2.2). Since then it has been renamed and modified. The upstream [wiki](https://github.com/Tichau/FileConverter/wiki) still describes how presets, output path templates and post-conversion actions work.
 
 ## Troubleshooting
 
-If you encounter any problem with File Converter, you can:
-
-* See the already known problems in the [troubleshooting section of the documentation](https://github.com/Tichau/FileConverter/wiki/Troubleshooting).
-* Or report an issue on the [bug tracker](https://github.com/Tichau/FileConverter/issues).
+If you encounter any problem with Compapp Converter, report an issue on the [bug tracker](https://github.com/poweruserz/CompappConverter/issues).
 
 ## Setup development environment
 
 ### Requirements
 
-For File Converter and its explorer extension:
+For Compapp Converter and its explorer extension:
 
-* Visual Studio 2022
+* Visual Studio 2022 or later
 
 For the installer:
 
@@ -39,7 +30,7 @@ For the installer:
 
 ## Thanks
 
-Thanks to all the contributors of File Converter project.
+Thanks to Adrien Allard and all the contributors of the original File Converter project.
 
 ### Localization
 
@@ -70,7 +61,7 @@ Thanks to all the contributors of File Converter project.
 
 ## Middlewares
 
-File converter uses the following middlewares:
+Compapp Converter uses the following middlewares:
 
 **ffmpeg** (v8.0.1) as file conversion software.
 Thanks to ffmpeg devs for this awesome open source file conversion tool. [Web site link](https://ffmpeg.org)
@@ -79,7 +70,7 @@ Thanks to ffmpeg devs for this awesome open source file conversion tool. [Web si
 Thanks to image magick devs for this awesome open source image edition software suite.  [Web site link](http://imagemagick.net)
 And thanks to dlemstra for the C# wrapper of this software. [Github link](https://github.com/ImageMagick/ImageMagick)
 
-**Ghostscript** (10.02.1) as pdf edition software.
+**Ghostscript** (10.02.1) as pdf edition software, licensed under the AGPL version 3.
 Thanks to ghostscript devs. [Download link](https://www.ghostscript.com/download/gsdnld.html)
 
 **SharpShell** to easily create windows context menu extensions.
@@ -96,5 +87,5 @@ Thanks to Thomas Levesque for his work on WpfAnimatedGif. [GitHub link](https://
 
 ## License
 
-File Converter is licensed under the GPL version 3 License.
+Compapp Converter is licensed under the GPL version 3 License, like the File Converter project it is based on.
 For more information check the LICENSE.md file in your installation folder or the [gnu website](https://www.gnu.org/licenses/gpl.html).

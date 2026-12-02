@@ -1,7 +1,7 @@
 ﻿<Project Sdk="WixToolset.Sdk/5.0.2">
   <PropertyGroup>
     <ProductVersion>2.2.0</ProductVersion>
-    <OutputName>FileConverter-setup</OutputName> <!-- https://github.com/firegiant/HeatWaveSupport/issues/73 -->
+    <OutputName>CompappConverter-setup</OutputName> <!-- https://github.com/firegiant/HeatWaveSupport/issues/73 -->
       <OutputPath>bin\$(Platform)\$(Configuration)\</OutputPath>
     <IntermediateOutputPath>obj\$(Platform)\$(Configuration)\</IntermediateOutputPath>
   </PropertyGroup>
@@ -15,16 +15,16 @@
     <PackageReference Include="WixToolset.UI.wixext" Version="5.0.2" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\Application\FileConverterExtension\FileConverterExtension.csproj">
-      <Name>FileConverterExtension</Name>
+    <ProjectReference Include="..\Application\CompappConverterExtension\CompappConverterExtension.csproj">
+      <Name>CompappConverterExtension</Name>
       <Project>{0c44ca69-42d6-4357-bdfd-83069d1aba2f}</Project>
       <Private>True</Private>
       <DoNotHarvest>True</DoNotHarvest>
       <RefProjectOutputGroups>Binaries;Content;Satellites</RefProjectOutputGroups>
       <RefTargetDir>INSTALLFOLDER</RefTargetDir>
     </ProjectReference>
-    <ProjectReference Include="..\Application\FileConverter\FileConverter.csproj">
-      <Name>FileConverter</Name>
+    <ProjectReference Include="..\Application\CompappConverter\CompappConverter.csproj">
+      <Name>CompappConverter</Name>
       <Project>{d27a76d2-43e4-43cc-9da3-334b0b46f4e5}</Project>
       <Private>True</Private>
       <DoNotHarvest>True</DoNotHarvest>
@@ -33,13 +33,13 @@
     </ProjectReference>
   </ItemGroup>
   <ItemGroup>
-    <HarvestDirectory Include="..\Application\FileConverter\$(OutputPath)Languages">
+    <HarvestDirectory Include="..\Application\CompappConverter\$(OutputPath)Languages">
       <ComponentGroupName>Languages</ComponentGroupName>
       <DirectoryRefId>INSTALLFOLDER</DirectoryRefId>
-      <PreprocessorVariable>var.FileConverter.TargetDir</PreprocessorVariable>
+      <PreprocessorVariable>var.CompappConverter.TargetDir</PreprocessorVariable>
       <SuppressRegistry>true</SuppressRegistry>
     </HarvestDirectory>
   </ItemGroup>
-  <!-- congigure the project to sign the installer. Comment this line to produce an unsigned installer. -->
-  <Import Project=".\Installer.sign" Condition=" '$(Configuration)' == 'Release' " />
+  <!-- Signs the Release installer when a local Installer.sign file (git-ignored) exists; otherwise the installer is unsigned. -->
+  <Import Project=".\Installer.sign" Condition=" '$(Configuration)' == 'Release' And Exists('.\Installer.sign') " />
 </Project>
