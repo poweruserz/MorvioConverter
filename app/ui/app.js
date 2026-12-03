@@ -1,9 +1,7 @@
 // The window: switching views, the language, the save bar and the exit countdown.
 
-import * as convertView from './convert.js';
 import { t, useLanguage } from './i18n.js';
 import * as settingsView from './options.js';
-import * as presetsView from './presets.js';
 import { data, discard, events, isDirty, save } from './store.js';
 
 const { invoke } = window.__TAURI__.core;
@@ -25,8 +23,6 @@ function showView(name) {
 async function applyLanguage() {
   await useLanguage(data.settings.language);
   document.title = 'Morvio Converter';
-  convertView.render();
-  presetsView.render();
   settingsView.render();
 }
 

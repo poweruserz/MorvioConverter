@@ -21,7 +21,8 @@
     "Discard": "Discard",
     "Saved": "Saved",
     "SystemLanguage": "System language ({0})",
-    "AppliesOnRestart": "Takes effect the next time the app starts"
+    "AppliesOnRestart": "Takes effect the next time the app starts",
+    "NavHistory": "History"
   },
   "ar-EG": {
     "NavConvert": "تحويل",
@@ -589,7 +590,8 @@
     "SystemLanguage": "Sistem dili ({0})",
     "AppliesOnRestart": "Uygulama yeniden açılınca geçerli olur",
     "HardwareAccelerationMode": "Donanım hızlandırma",
-    "HardwareAccelerationModeOffName": "Kapalı"
+    "HardwareAccelerationModeOffName": "Kapalı",
+    "NavHistory": "Geçmiş"
   },
   "ur": {
     "NavConvert": "تبدیل کریں",
