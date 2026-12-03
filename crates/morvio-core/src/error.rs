@@ -49,6 +49,9 @@ pub enum Error {
     #[error("ffmpeg failed ({status}):\n{stderr}")]
     Ffmpeg { status: ExitStatus, stderr: String },
 
+    #[error("cannot read the file: {0}")]
+    Probe(String),
+
     #[error("conversion cancelled")]
     Cancelled,
 

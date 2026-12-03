@@ -1,0 +1,134 @@
+//! Facts and previews of real files, made with ffmpeg's test sources.
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::Instant;
+
+use morvio_core::{ffmpeg, media};
+
+/// A fresh folder for one test, removed when dropped.
+struct Folder(PathBuf);
+
+impl Folder {
+    fn new(test: &str) -> Self {
+        let path = std::env::temp_dir().join(format!("morvio-media-{test}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&path);
+        std::fs::create_dir_all(&path).expect("temp folder");
+        Self(path)
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn ffmpeg_exe() -> PathBuf {
+    ffmpeg::locate(None)
+}
+
+/// Runs ffmpeg with `args` and then writes `output`.
+fn make(output: &Path, args: &[&str]) {
+    let status = Command::new(ffmpeg_exe())
+        .args(["-v", "error", "-y"])
+        .args(args)
+        .arg(output)
+        .status()
+        .expect("ffmpeg runs");
+    assert!(
+        status.success(),
+        "ffmpeg could not make {}",
+        output.display()
+    );
+}
+
+#[test]
+fn facts_of_a_generated_video() {
+    let folder = Folder::new("facts");
+    let video = folder.0.join("Tatil 2026.mov");
+    make(
+        &video,
+        &[
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=s=320x240:r=25:d=3",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=d=3",
+        ],
+    );
+    let facts = media::facts(&ffmpeg_exe(), &video).expect("facts");
+    assert_eq!(
+        (facts.width, facts.height, facts.fps),
+        (Some(320), Some(240), Some(25.0))
+    );
+    assert!(
+        facts.duration.is_some_and(|d| (d - 3.0).abs() < 0.1),
+        "{facts:?}"
+    );
+    assert_eq!(facts.audio_channels, Some(1));
+}
+
+#[test]
+fn waveform_has_the_requested_count() {
+    let folder = Folder::new("waveform");
+    let audio = folder.0.join("Röportaj kaydı.wav");
+    make(&audio, &["-f", "lavfi", "-i", "sine=d=2"]);
+    let peaks = media::waveform(&ffmpeg_exe(), &audio, 1000).expect("waveform");
+    assert_eq!(peaks.len(), 1000);
+    assert!(
+        peaks.iter().any(|&peak| peak > 0.05),
+        "a sine is not silence"
+    );
+}
+
+#[test]
+fn filmstrip_of_a_ten_minute_video_is_fast() {
+    let folder = Folder::new("filmstrip-long");
+    let video = folder.0.join("Tatil 2026.mp4");
+    // A keyframe every 2 s, as camera and phone videos have.
+    make(
+        &video,
+        &[
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=s=64x36:r=10:d=600",
+            "-g",
+            "20",
+        ],
+    );
+    let start = Instant::now();
+    let frames = media::filmstrip(&ffmpeg_exe(), &video, 600.0, 40, 160).expect("filmstrip");
+    assert!(start.elapsed().as_secs() < 15, "took {:?}", start.elapsed());
+    assert_eq!(frames.len(), 40);
+    assert!(
+        frames.iter().all(|frame| frame.starts_with(&[0xFF, 0xD8])),
+        "every frame is a JPEG"
+    );
+}
+
+#[test]
+fn filmstrip_of_a_video_without_sound() {
+    let folder = Folder::new("filmstrip-silent");
+    let video = folder.0.join("Ekran kaydı.mp4");
+    make(&video, &["-f", "lavfi", "-i", "testsrc=s=320x240:r=25:d=2"]);
+    let frames = media::filmstrip(&ffmpeg_exe(), &video, 2.0, 4, 160).expect("filmstrip");
+    assert_eq!(frames.len(), 4);
+}
+
+#[test]
+fn still_of_a_png_is_a_jpeg_of_the_given_width() {
+    let folder = Folder::new("still");
+    let png = folder.0.join("Kapadokya.png");
+    image::RgbaImage::from_pixel(640, 480, image::Rgba([200, 120, 40, 255]))
+        .save(&png)
+        .expect("png");
+    let jpeg = media::still(&png, 160).expect("still");
+    let image =
+        image::load_from_memory_with_format(&jpeg, image::ImageFormat::Jpeg).expect("a JPEG");
+    assert_eq!((image.width(), image.height()), (160, 120));
+}

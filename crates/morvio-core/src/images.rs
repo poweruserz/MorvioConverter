@@ -33,7 +33,7 @@ pub const IMAGE_INPUTS: [&str; 21] = [
 /// Inputs ffmpeg decodes for us; heic needs ffmpeg 8.1 or newer.
 pub const FFMPEG_DECODED: [&str; 4] = ["avif", "heic", "heif", "psd"];
 
-const CAMERA_RAW: [&str; 5] = ["arw", "cr2", "dng", "nef", "raf"];
+pub(crate) const CAMERA_RAW: [&str; 5] = ["arw", "cr2", "dng", "nef", "raf"];
 
 /// The image crate's default allocation limit, applied to sizes read from DDS and SVG headers too.
 const MAX_IMAGE_BYTES: u64 = 512 * 1024 * 1024;
@@ -244,6 +244,18 @@ pub fn pdf_page_count(input: &Path) -> Result<usize, Error> {
         .load_pdf_from_file(input, None)
         .map_err(pdf_error)?;
     Ok(usize::try_from(document.pages().len()).unwrap_or(0))
+}
+
+/// The first page of a PDF, rendered `width` pixels wide.
+pub fn pdf_first_page(input: &Path, width: u32) -> Result<DynamicImage, Error> {
+    let document = pdfium()?
+        .load_pdf_from_file(input, None)
+        .map_err(pdf_error)?;
+    let page = document.pages().first().map_err(pdf_error)?;
+    let config = PdfRenderConfig::new().set_target_width(i32::try_from(width).unwrap_or(i32::MAX));
+    page.render_with_config(&config)
+        .and_then(|bitmap| bitmap.as_image())
+        .map_err(pdf_error)
 }
 
 /// Renders each page of a PDF at 200 dpi times `scale` and hands it to `on_page` with its index.

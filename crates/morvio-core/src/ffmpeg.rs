@@ -5,6 +5,7 @@
 //! so the two can be compared line by line; file paths are always passed as single arguments.
 
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 use crate::preset::{EncodingMode, Preset, Settings, VideoEncodingSpeed};
 use crate::{Error, OutputType};
@@ -34,6 +35,20 @@ pub struct Pass {
 /// The ffmpeg passes that convert `input` into `output` with `preset`.
 /// `temp_dir` holds intermediate files (the gif palette); it must be private to this job.
 /// `chosen`, else `$MORVIO_FFMPEG`, else an ffmpeg next to this executable, else `ffmpeg` from PATH.
+/// A command for ffmpeg that opens no console window: the app is a window, ffmpeg a console program.
+pub(crate) fn new_command(exe: &Path) -> Command {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let mut command = Command::new(exe);
+        command.creation_flags(CREATE_NO_WINDOW);
+        command
+    }
+    #[cfg(not(windows))]
+    Command::new(exe)
+}
+
 pub fn locate(chosen: Option<PathBuf>) -> PathBuf {
     let exe_name = if cfg!(windows) {
         "ffmpeg.exe"

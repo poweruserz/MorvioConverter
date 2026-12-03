@@ -4,7 +4,7 @@ use std::collections::VecDeque;
 use std::fs;
 use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
@@ -308,7 +308,7 @@ fn path_text(path: &Path) -> Result<String, Error> {
 
 /// ffmpeg's version as (major, minor); `None` for a development build, which counts as recent.
 fn ffmpeg_version(ffmpeg: &Path) -> Result<Option<(u32, u32)>, Error> {
-    let output = Command::new(ffmpeg)
+    let output = crate::ffmpeg::new_command(ffmpeg)
         .arg("-version")
         .stdin(Stdio::null())
         .output()
@@ -337,7 +337,7 @@ fn run_pass(
     cancel: &AtomicBool,
     mut on_fraction: impl FnMut(f32),
 ) -> Result<(), Error> {
-    let mut child = Command::new(ffmpeg_exe)
+    let mut child = crate::ffmpeg::new_command(ffmpeg_exe)
         .args(&pass.args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
