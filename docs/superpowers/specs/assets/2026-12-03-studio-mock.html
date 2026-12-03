@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>C: Stüdyo</title>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400..800&display=block" rel="stylesheet">
+<style>
+:root { --bg:#19181D; --panel:#212026; --raised:#2B2A31; --line:#36343D; --text:#EEECF2; --muted:#9A97A6; --amber:#FFB547; }
+* { box-sizing:border-box; margin:0; padding:0; }
+html, body { width:1040px; height:700px; overflow:hidden; }
+body { font-family:'Schibsted Grotesk', sans-serif; font-size:13px; color:var(--text); background:var(--bg);
+  display:grid; grid-template-rows:44px 1fr; grid-template-columns:232px 1fr 286px; }
+header { grid-column:1/-1; display:flex; align-items:center; padding:0 16px; border-bottom:1px solid var(--line); gap:14px; }
+.word { font-weight:800; font-size:17px; letter-spacing:-.02em; }
+.word span { color:var(--muted); font-weight:500; }
+nav { margin-inline-start:auto; display:flex; gap:20px; color:var(--muted); font-weight:500; }
+nav span:first-child { color:var(--text); }
+.muted { color:var(--muted); }
+.num { }
+
+.queue { border-inline-end:1px solid var(--line); padding:12px 10px; display:flex; flex-direction:column; gap:4px; }
+.qhead { display:flex; justify-content:space-between; align-items:center; padding:0 6px 6px; }
+.qhead h2 { font-size:14px; font-weight:700; }
+.qhead button { font:inherit; font-weight:600; color:var(--text); background:var(--raised); border:1px solid var(--line); border-radius:6px; padding:4px 9px; }
+.group { color:var(--muted); font-size:12px; padding:10px 6px 4px; }
+.item { display:grid; grid-template-columns:52px 1fr auto; gap:9px; align-items:center; padding:6px; border-radius:7px; }
+.item.sel { background:var(--raised); box-shadow:inset 0 0 0 1px #45434D; }
+.item img, .item .wave { width:52px; height:34px; object-fit:cover; border-radius:4px; display:block; }
+.item .n { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.item .m { font-size:11.5px; color:var(--muted); margin-top:1px; }
+.ok { width:16px; height:16px; border-radius:50%; background:#3BB273; display:grid; place-items:center; }
+.drop { margin-top:auto; border:1.5px dashed var(--line); border-radius:8px; padding:12px; color:var(--muted); line-height:1.4; text-align:center; }
+
+.center { padding:14px 16px; display:flex; flex-direction:column; gap:10px; min-width:0; }
+.ab { display:flex; justify-content:space-between; align-items:center; }
+.ab h1 { font-size:16px; font-weight:700; }
+.toggle { display:flex; background:var(--panel); border:1px solid var(--line); border-radius:7px; padding:2px; }
+.toggle span { padding:4px 10px; border-radius:5px; color:var(--muted); font-weight:600; }
+.toggle .on { background:var(--raised); color:var(--text); }
+.preview { position:relative; aspect-ratio:16/9; border-radius:8px; overflow:hidden; }
+.preview img { width:100%; height:100%; object-fit:cover; display:block; }
+.preview .crop { position:absolute; inset:0; box-shadow:inset 0 0 0 2px rgba(255,181,71,.0); }
+.transport { display:flex; align-items:center; gap:14px; }
+.tc { font-size:24px; font-weight:600; letter-spacing:-.01em; }
+.tc small { font-size:13px; color:var(--muted); font-weight:500; margin-inline-start:6px; }
+.btns { display:flex; gap:6px; margin-inline-start:auto; }
+.btns i { width:30px; height:30px; border-radius:50%; background:var(--raised); display:grid; place-items:center; }
+.btns i.play { background:var(--text); }
+.timeline { position:relative; display:grid; gap:4px; }
+.ruler { display:flex; justify-content:space-between; color:var(--muted); font-size:11px; padding-bottom:2px; border-bottom:1px solid var(--line); }
+.track { height:42px; border-radius:5px; overflow:hidden; display:flex; background:#000; }
+.track img { flex:1; min-width:0; height:100%; object-fit:cover; }
+.track.audio { height:34px; background:#15241D; }
+.shade { position:absolute; top:19px; bottom:0; background:rgba(25,24,29,.74); }
+.range { position:absolute; top:19px; bottom:0; left:5.4%; right:5.6%; border:2px solid var(--amber); border-radius:6px; }
+.range::before, .range::after { content:''; position:absolute; top:50%; width:8px; height:26px; margin-top:-13px; background:var(--amber); border-radius:3px; }
+.range::before { left:-5px; } .range::after { right:-5px; }
+.head { position:absolute; top:12px; bottom:-4px; left:31%; width:2px; background:#fff; }
+.head::before { content:''; position:absolute; top:0; left:-5px; border:6px solid transparent; border-top-color:#fff; }
+
+.recipe { border-inline-start:1px solid var(--line); background:var(--panel); padding:14px 14px 16px; display:flex; flex-direction:column; gap:8px; }
+.rhead { display:flex; justify-content:space-between; align-items:center; margin-bottom:2px; }
+.rhead h2 { font-size:16px; font-weight:700; }
+.pick { display:flex; align-items:center; gap:6px; background:var(--raised); border:1px solid var(--line); border-radius:6px; padding:4px 8px; font-weight:600; }
+.step { display:grid; grid-template-columns:22px 1fr auto; gap:9px; background:var(--raised); border:1px solid var(--line); border-radius:8px; padding:9px 10px; }
+.step .k { width:22px; height:22px; border-radius:50%; border:1.5px solid #5A5863; display:grid; place-items:center; font-size:11.5px; font-weight:700; color:var(--muted); }
+.step b { font-weight:650; display:block; }
+.step .v { font-size:12.5px; margin-top:2px; }
+.step .why { font-size:11.5px; color:var(--muted); margin-top:3px; line-height:1.35; }
+.step .x { color:#6E6B79; font-size:15px; line-height:1; }
+.step.hot { border-color:var(--amber); }
+.step.hot .k { border-color:var(--amber); color:var(--amber); }
+.addstep { border:1.5px dashed var(--line); border-radius:8px; padding:8px; text-align:center; color:var(--muted); font-weight:600; }
+.out { margin-top:auto; display:grid; gap:10px; }
+.dest { display:flex; justify-content:space-between; font-size:12.5px; }
+.est { display:flex; justify-content:space-between; align-items:baseline; border-top:1px solid var(--line); padding-top:10px; }
+.est b { font-size:22px; font-weight:650; }
+.go { background:var(--amber); color:#1A1206; border-radius:8px; height:44px; display:flex; align-items:center; justify-content:center; gap:10px; font-weight:750; font-size:15px; }
+.go small { font-weight:500; opacity:.75; font-size:12.5px; }
+.cmp { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:6px; }
+.cmp div { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:9px 11px; display:grid; grid-template-columns:auto 1fr; gap:3px 12px; }
+.cmp h3 { grid-column:1/-1; font-size:12px; font-weight:600; color:var(--muted); margin-bottom:3px; }
+.cmp span { color:var(--muted); } .cmp b { font-weight:600; text-align:end; }
+.cmp .new b.chg { color:var(--amber); }
+.save { text-align:center; color:var(--muted); font-weight:600; }
+</style>
+</head>
+<body>
+<header>
+  <div class="word">Morvio <span>Stüdyo</span></div>
+  <nav><span>Dönüştür</span><span>Tarifler</span><span>Geçmiş</span><span>Ayarlar</span></nav>
+</header>
+
+<aside class="queue">
+  <div class="qhead"><h2>Kuyruk</h2><button>+ Ekle</button></div>
+  <div class="group">Sırada, 4 dosya</div>
+  <div class="item sel"><img src="sunset.svg"><div style="min-width:0"><div class="n">Tatil 2026.mov</div><div class="m num">1,2 GB, 03:42</div></div><span></span></div>
+  <div class="item"><img src="screen.svg"><div style="min-width:0"><div class="n">Ekran kaydı.mp4</div><div class="m num">212 MB, 04:18</div></div><span></span></div>
+  <div class="item"><div class="wave" data-seed="3"></div><div style="min-width:0"><div class="n">Röportaj.wav</div><div class="m num">48 MB, 12:05</div></div><span></span></div>
+  <div class="item"><img src="menu.svg" style="object-position:top"><div style="min-width:0"><div class="n">Menü.pdf</div><div class="m num">3 sayfa</div></div><span></span></div>
+  <div class="group">Bitti</div>
+  <div class="item"><img src="kapadokya.svg"><div style="min-width:0"><div class="n">Kapadokya.jpg</div><div class="m num">8,4 MB idi, 1,1 MB</div></div><span class="ok"><svg width="9" height="9" viewBox="0 0 10 10"><path d="M1.5 5.2l2.2 2.2L8.6 2.4" fill="none" stroke="#fff" stroke-width="1.8"/></svg></span></div>
+  <div class="drop">Dosya veya klasörü buraya bırakın</div>
+</aside>
+
+<main class="center">
+  <div class="ab"><h1>Tatil 2026.mov</h1><div class="toggle"><span>Orijinal</span><span class="on">Sonuç</span></div></div>
+  <div class="preview"><img src="sunset.svg"></div>
+  <div class="transport">
+    <div class="tc num">01:08,40<small>/ 03:42,00</small></div>
+    <div class="btns">
+      <i><svg width="12" height="12" viewBox="0 0 12 12"><path d="M11 1v10L4 6zM1 1h2v10H1z" fill="#EEECF2"/></svg></i>
+      <i class="play"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 1l9 5-9 5z" fill="#19181D"/></svg></i>
+      <i><svg width="12" height="12" viewBox="0 0 12 12"><path d="M1 1v10l7-5zM9 1h2v10H9z" fill="#EEECF2"/></svg></i>
+    </div>
+  </div>
+  <div class="timeline">
+    <div class="ruler num"><span>00:00</span><span>00:30</span><span>01:00</span><span>01:30</span><span>02:00</span><span>02:30</span><span>03:00</span><span>03:30</span></div>
+    <div class="track" id="film"></div>
+    <div class="track audio"><div class="wave" data-seed="11" style="width:100%;height:34px"></div></div>
+    <div class="shade" style="left:0;width:5.4%"></div><div class="shade" style="right:0;width:5.6%"></div>
+    <div class="range"></div>
+    <div class="head"></div>
+  </div>
+  <div class="cmp">
+    <div><h3>Orijinal</h3><span>Görüntü</span><b>3840 × 2160</b><span>Süre</span><b>03:42</b><span>Boyut</span><b>1,2 GB</b></div>
+    <div class="new"><h3>Sonuç</h3><span>Görüntü</span><b class="chg">1920 × 1080</b><span>Süre</span><b class="chg">03:18</b><span>Boyut</span><b class="chg">≈ 24,6 MB</b></div>
+  </div>
+</main>
+
+<aside class="recipe">
+  <div class="rhead"><h2>Tarif</h2><div class="pick">Paylaşım için <svg width="10" height="10" viewBox="0 0 10 10"><path d="M2 3.5l3 3 3-3" fill="none" stroke="#EEECF2" stroke-width="1.5"/></svg></div></div>
+  <div class="step hot"><span class="k">1</span><div><b>Kırp</b><div class="v num">00:12,0 ile 03:30,5 arası</div></div><span class="x">×</span></div>
+  <div class="step"><span class="k">2</span><div><b>Boyutlandır</b><div class="v num">1920 × 1080, oran korunur</div></div><span class="x">×</span></div>
+  <div class="step"><span class="k">3</span><div><b>Biçim</b><div class="v">MP4, H.264 görüntü, AAC ses</div></div><span class="x">×</span></div>
+  <div class="step"><span class="k">4</span><div><b>Sığdır</b><div class="v num">En çok 25 MB</div><div class="why">Bit hızı 0,9 Mb/sn olur. Görüntü biraz yumuşar.</div></div><span class="x">×</span></div>
+  <div class="addstep">+ Adım ekle</div>
+  <div class="out">
+    <div class="dest"><span class="muted">Kayıt yeri</span><span>Masaüstü › Morvio</span></div>
+    <div class="est"><span class="muted">Tahmini çıktı</span><b class="num">24,6 MB</b></div>
+    <div class="go">Dönüştür <small>4 dosyaya uygula</small></div>
+    <div class="save">Tarifi kaydet</div>
+  </div>
+</aside>
+
+<script>
+const film = document.getElementById('film');
+for (let k = 0; k < 9; k++) film.insertAdjacentHTML('beforeend', '<img src="sunset.svg">');
+for (const el of document.querySelectorAll('.wave')) {
+  let seed = +el.dataset.seed;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const w = el.clientWidth, h = el.clientHeight, n = Math.floor(w / 3);
+  let bars = '';
+  for (let k = 0; k < n; k++) {
+    const amp = (0.25 + 0.75 * Math.abs(Math.sin(k / 6 + seed))) * (0.35 + 0.65 * rand()) * (h - 8) / 2;
+    bars += `<rect x="${k * 3 + 1}" y="${h / 2 - amp}" width="2" height="${amp * 2}" rx="1" />`;
+  }
+  el.style.background = '#15241D';
+  el.innerHTML = `<svg width="${w}" height="${h}" fill="#5FD39B">${bars}</svg>`;
+}
+</script>
+</body>
+</html>
