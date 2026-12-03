@@ -14,7 +14,7 @@ pub struct Fit {
 pub const SAFETY: f64 = 0.97;
 
 /// Below this a picture breaks up into blocks, so a target that leaves less is refused.
-const MIN_VIDEO_KBPS: u32 = 100;
+const MIN_VIDEO_KBPS: u32 = 150;
 /// Below this sound is mostly noise.
 const MIN_AUDIO_KBPS: u32 = 32;
 
@@ -111,6 +111,15 @@ mod tests {
     fn a_target_too_small_for_the_length_is_refused() {
         assert!(matches!(
             bitrates(1_000_000, 600.0, true, Some(128)),
+            Err(Error::FitImpossible { .. })
+        ));
+    }
+
+    #[test]
+    fn a_video_under_150_kbps_is_refused() {
+        // 10 MB over 600 s is about 129 kb/s in all, under the floor even without sound.
+        assert!(matches!(
+            bitrates(10_000_000, 600.0, true, None),
             Err(Error::FitImpossible { .. })
         ));
     }
