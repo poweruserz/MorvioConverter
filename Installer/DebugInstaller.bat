@@ -6,17 +6,17 @@ REM Analyse command arguments
 set quiet="false"
 for %%x in (%*) do (
     if %%x==--debug (
-        set msi="bin\x64\Debug\CompappConverter-setup.msi"
+        set msi="bin\x64\Debug\MorvioConverter-setup.msi"
     )
     if %%x==-d (
-        set msi="bin\x64\Debug\CompappConverter-setup.msi"
+        set msi="bin\x64\Debug\MorvioConverter-setup.msi"
     )
 
     if %%x==--release (
-        set msi="bin\x64\Release\CompappConverter-setup.msi"
+        set msi="bin\x64\Release\MorvioConverter-setup.msi"
     )
     if %%x==-r (
-        set msi="bin\x64\Release\CompappConverter-setup.msi"
+        set msi="bin\x64\Release\MorvioConverter-setup.msi"
     )
 
     if %%x==--install (
@@ -54,7 +54,7 @@ if "%action%"=="" (
 REM Execute action.
 REM msiexec documentation: https://www.advancedinstaller.com/user-guide/msiexec.html
 if %action%=="install" (
-    echo "Install Compapp Converter using %MSI%..."
+    echo "Install Morvio Converter using %MSI%..."
 
     if %quiet%=="true" (
         msiexec /i %MSI% /l*v %TEMP%\vmmsi.log /quiet
@@ -67,7 +67,7 @@ if %action%=="install" (
     exit
 ) 
 if %action%=="uninstall" (
-    echo "Uninstall Compapp Converter using %MSI%..."
+    echo "Uninstall Morvio Converter using %MSI%..."
 
     if %quiet%=="true" (
         msiexec /x %MSI% /l*v %TEMP%\vmmsi.log /quiet

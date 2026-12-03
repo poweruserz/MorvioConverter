@@ -27,7 +27,7 @@ If applicable, add the following informations to help explain your problem.
 - The Diagnostics folder of the session that encountered the issue.
 - A screenshot (if possible)
 
-You will find the xml files and diagnostics folder in `%localappdata%\CompappConverter`.
+You will find the xml files and diagnostics folder in `%localappdata%\MorvioConverter`.
 
 **Desktop (please complete the following information):**
  - OS: [e.g. Windows 11 64bits]

@@ -1,24 +1,24 @@
-# Compapp Converter
+# Morvio Converter
 
 ## Description
 
-**Compapp Converter** is a very simple tool which allows you to convert and compress one or several file(s) using the context menu of windows explorer.
+**Morvio Converter** is a very simple tool which allows you to convert and compress one or several file(s) using the context menu of windows explorer.
 
-![Compapp Converter Usage](Resources/CompappConverterUsage.gif)
+![Morvio Converter Usage](Resources/MorvioConverterUsage.gif)
 
-Downloads are published on the [releases page](https://github.com/poweruserz/CompappConverter/releases).
+Downloads are published on the [releases page](https://github.com/poweruserz/MorvioConverter/releases).
 
-Compapp Converter is based on [File Converter](https://github.com/Tichau/FileConverter) by Adrien Allard, and was forked from its `integration` branch in December 2026 (upstream commit `5dce6c0`, version 2.2). Since then it has been renamed and modified. The upstream [wiki](https://github.com/Tichau/FileConverter/wiki) still describes how presets, output path templates and post-conversion actions work.
+Morvio Converter is based on [File Converter](https://github.com/Tichau/FileConverter) by Adrien Allard, and was forked from its `integration` branch in December 2026 (upstream commit `5dce6c0`, version 2.2). Since then it has been renamed and modified. The upstream [wiki](https://github.com/Tichau/FileConverter/wiki) still describes how presets, output path templates and post-conversion actions work.
 
 ## Troubleshooting
 
-If you encounter any problem with Compapp Converter, report an issue on the [bug tracker](https://github.com/poweruserz/CompappConverter/issues).
+If you encounter any problem with Morvio Converter, report an issue on the [bug tracker](https://github.com/poweruserz/MorvioConverter/issues).
 
 ## Setup development environment
 
 ### Requirements
 
-For Compapp Converter and its explorer extension:
+For Morvio Converter and its explorer extension:
 
 * Visual Studio 2022 or later
 
@@ -61,7 +61,7 @@ Thanks to Adrien Allard and all the contributors of the original File Converter 
 
 ## Middlewares
 
-Compapp Converter uses the following middlewares:
+Morvio Converter uses the following middlewares:
 
 **ffmpeg** (v8.0.1) as file conversion software.
 Thanks to ffmpeg devs for this awesome open source file conversion tool. [Web site link](https://ffmpeg.org)
@@ -87,5 +87,5 @@ Thanks to Thomas Levesque for his work on WpfAnimatedGif. [GitHub link](https://
 
 ## License
 
-Compapp Converter is licensed under the GPL version 3 License, like the File Converter project it is based on.
+Morvio Converter is licensed under the GPL version 3 License, like the File Converter project it is based on.
 For more information check the LICENSE.md file in your installation folder or the [gnu website](https://www.gnu.org/licenses/gpl.html).
