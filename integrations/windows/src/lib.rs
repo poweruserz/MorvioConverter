@@ -2,5 +2,6 @@
 //! user's recipes for the selected files and starts `morvio-app --preset NAME FILE...` next to it.
 //! It never converts anything itself.
 
+pub mod launch;
 pub mod menu;
 pub mod recipes;
