@@ -326,25 +326,50 @@ fn stop_pending_exit(app: &AppHandle) {
     let _ = app.emit("exit-countdown", 0);
 }
 
-/// `--preset NAME FILE...` starts converting the files; anything else just shows the window.
-fn handle_launch(app: &AppHandle, args: &[String], cwd: &Path) {
+/// The preset and files a launch asks for. `--file-list PATH` names a file holding one path per
+/// line, for selections too long for a command line; it is deleted once read.
+fn launch_request(args: &[String], cwd: &Path) -> (Option<String>, Vec<PathBuf>) {
     let mut preset = None;
     let mut files = Vec::new();
     let mut args = args.iter();
     while let Some(arg) = args.next() {
         if arg == "--preset" {
             preset = args.next().cloned();
+        } else if arg == "--file-list" {
+            let Some(list) = args.next().map(|list| cwd.join(list)) else {
+                continue;
+            };
+            match std::fs::read_to_string(&list) {
+                Ok(text) => {
+                    let lines = text.lines().filter(|line| !line.trim().is_empty());
+                    files.extend(lines.map(|line| cwd.join(line)));
+                    let _ = std::fs::remove_file(&list);
+                }
+                Err(error) => eprintln!("cannot read the file list {}: {error}", list.display()),
+            }
         } else {
             files.push(cwd.join(arg));
         }
     }
+    (preset, files)
+}
+
+/// `--preset NAME FILE...` starts converting the files; anything else just shows the window.
+fn handle_launch(app: &AppHandle, args: &[String], cwd: &Path) {
+    let (preset, files) = launch_request(args, cwd);
     // A new launch, with or without files, means the user wants the app open.
     stop_pending_exit(app);
     if let Err(error) = show_window(app) {
         eprintln!("cannot open the window: {error}");
     }
     if let Some(name) = preset {
-        let found = preset::find(&lock(&app.state::<AppState>().presets), &name).cloned();
+        let state = app.state::<AppState>();
+        // The right-click menu lists the presets file as it is now, and another program
+        // (`morvio import-settings`, an editor) may have changed it since the app started.
+        if let Ok(fresh) = preset::load() {
+            *lock(&state.presets) = fresh;
+        }
+        let found = preset::find(&lock(&state.presets), &name).cloned();
         for file in files {
             add_job(app, found.clone().ok_or_else(|| name.clone()), file, None);
         }
@@ -670,5 +695,36 @@ mod tests {
         assert!(check_names(&presets).is_err());
         presets[1].name = "Video/".to_owned();
         assert!(check_names(&presets).is_err());
+    }
+
+    #[test]
+    fn a_file_list_adds_its_paths_and_is_deleted() {
+        let list = std::env::temp_dir().join(format!("morvio-list-{}.txt", std::process::id()));
+        // Relative lines keep the test the same on every system; Explorer writes absolute ones.
+        std::fs::write(&list, "a b/çiçek.mp4\n\nc.mov\n").unwrap();
+        let args = ["--preset", "To Mp4", "--file-list", list.to_str().unwrap()].map(String::from);
+        let (preset, files) = launch_request(&args, Path::new("C:/videos"));
+        assert_eq!(preset.as_deref(), Some("To Mp4"));
+        assert_eq!(
+            files,
+            [
+                PathBuf::from("C:/videos/a b/çiçek.mp4"),
+                PathBuf::from("C:/videos/c.mov")
+            ]
+        );
+        assert!(!list.exists());
+    }
+
+    #[test]
+    fn files_on_the_command_line_keep_their_order() {
+        let args = ["--preset", "To Mp3", "b.wav", "a.wav"].map(String::from);
+        let (_, files) = launch_request(&args, Path::new("C:/music"));
+        assert_eq!(
+            files,
+            [
+                PathBuf::from("C:/music/b.wav"),
+                PathBuf::from("C:/music/a.wav")
+            ]
+        );
     }
 }
