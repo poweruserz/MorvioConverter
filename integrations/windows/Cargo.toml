@@ -1,0 +1,25 @@
+[package]
+name = "morvio-shell"
+description = "Morvio Converter's Explorer right-click menu (an IExplorerCommand DLL)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+# The DLL Explorer loads, and a library for the tests.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+dirs = "7.0.0"
+serde = { version = "1.0.229", features = ["derive"] }
+toml = "1.2.3"
+
+# Not the workspace's lints: COM needs `unsafe`, allowed in `com.rs` alone.
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
