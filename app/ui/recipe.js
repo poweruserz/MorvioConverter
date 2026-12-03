@@ -3,7 +3,7 @@
 
 import { element, iconButton } from './dom.js';
 import { defaultsOf, stepEditor, stepList, summaryText } from './editors.js';
-import { currentLocale, t } from './i18n.js';
+import { currentLocale, formatSize, t } from './i18n.js';
 import { data, save } from './store.js';
 import * as studio from './studio.js';
 import { formatTime, parseTime } from './timecode.js';
@@ -66,6 +66,26 @@ function saveForm(recipe) {
   return form;
 }
 
+/** The selected file's estimated size: "≈ 24,6 MB", a refused target size, or nothing yet. */
+function estimateLine() {
+  const chosen = studio.selected();
+  const file = chosen.length === 1 && !chosen[0].job ? chosen[0] : null;
+  const value = element('span', { className: 'estimate-value' });
+  const line = element('div', { className: 'estimate', ariaLive: 'polite' }, element('span', { className: 'muted', textContent: t('EstimateTitle') }), value);
+  const estimate = file?.estimate;
+  if (estimate?.needed) {
+    line.classList.add('refused');
+    value.textContent = t('FitImpossible', formatSize(estimate.needed));
+  } else if (estimate?.bytes) {
+    value.textContent = `≈ ${formatSize(estimate.bytes)}`;
+  } else if (estimate === null) {
+    value.textContent = '…';
+  } else {
+    line.hidden = true;
+  }
+  return line;
+}
+
 function footer(recipe, locked) {
   const count = studio.waiting().length;
   const convert = element(
@@ -79,7 +99,7 @@ function footer(recipe, locked) {
     const place = element('span', { className: 'save-to-value', textContent: summaryText('save', recipe) });
     const where = element('button', { type: 'button', className: 'save-to', ariaExpanded: String(open === 'save') }, element('span', { className: 'muted', textContent: t('SaveTo') }), place);
     where.addEventListener('click', () => toggle('save'));
-    parts.push(where);
+    parts.push(where, estimateLine());
     if (open === 'save') parts.push(stepEditor('save', recipe, { apply, locked, redraw: render, refresh: () => (place.textContent = summaryText('save', recipe)) }));
   }
   parts.push(convert);
@@ -138,6 +158,7 @@ studio.events.addEventListener('select', () => {
   open = null;
   render();
 });
+studio.events.addEventListener('estimate', () => column.querySelector('.estimate')?.replaceWith(estimateLine()));
 studio.events.addEventListener('trim', (event) => {
   if (!studio.selection.has(event.detail)) return;
   // While a handle is dragged only the trim line changes.

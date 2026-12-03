@@ -84,6 +84,40 @@ function sizeMode(recipe, { apply, redraw }) {
   return field('ResizeMode', select);
 }
 
+const TARGETS = [10_000_000, 25_000_000, 100_000_000];
+const MB = 1_000_000;
+
+/** The size to fit in: 10, 25 or 100 MB, or another size typed in megabytes. */
+function targetSize(recipe, { apply, refresh, redraw }) {
+  const target = recipe.settings.target_size ?? 0;
+  const other = !TARGETS.includes(target);
+  const select = element(
+    'select',
+    {},
+    ...TARGETS.map((bytes) => element('option', { value: bytes, textContent: formatSize(bytes) })),
+    element('option', { value: 'other', textContent: t('FitOther') }),
+  );
+  select.value = other ? 'other' : String(target);
+  select.addEventListener('change', () => {
+    // Another size starts at one the list does not have, so the field to type it in shows.
+    const bytes = select.value === 'other' ? 50 * MB : Number(select.value);
+    apply((each) => (each.settings.target_size = bytes));
+    redraw();
+  });
+  const parts = [field('FitTarget', select)];
+  if (other) {
+    const input = element('input', { type: 'number', min: 0.1, step: 0.1, value: target / MB, dir: 'ltr' });
+    input.addEventListener('change', () => {
+      const megabytes = Number(input.value);
+      if (!(megabytes > 0)) return (input.value = target / MB);
+      apply((each) => (each.settings.target_size = Math.round(megabytes * MB)));
+      refresh();
+    });
+    parts.push(field('FitMegabytes', input));
+  }
+  return parts;
+}
+
 /** The controls of `step`. `refresh()` runs after each edit; `redraw()` when other controls depend on it. */
 export function stepEditor(step, recipe, { apply, refresh, redraw, locked }) {
   const box = element('div', { className: 'step-editor' });
@@ -94,6 +128,8 @@ export function stepEditor(step, recipe, { apply, refresh, redraw, locked }) {
       refresh();
     });
     box.append(field('FileNameTemplate', input, 'OutputFilePathTemplateHelp'));
+  } else if (step === 'fit') {
+    box.append(...targetSize(recipe, { apply, refresh, redraw }));
   } else {
     const fitting = step === 'resize' && isVideo(recipe.output);
     if (fitting) box.append(sizeMode(recipe, { apply, redraw }));
@@ -131,8 +167,7 @@ function stepRow(step, number, recipe, options) {
 }
 
 function addMenu(recipe, { apply, toggle }) {
-  // shortcut: the core has no target size yet; offer fit once Settings has `target_size`.
-  const steps = addable(recipe, defaultsOf(recipe)).filter((step) => step !== 'fit');
+  const steps = addable(recipe, defaultsOf(recipe));
   if (!steps.length) return [];
   const choices = steps.map((step) =>
     element('button', {

@@ -7,7 +7,7 @@ use std::time::Instant;
 use morvio_core::ffmpeg::{Extra, HwAccel};
 use std::sync::atomic::AtomicBool;
 
-use morvio_core::{OutputType, ffmpeg, job, media, preset};
+use morvio_core::{OutputType, estimate, ffmpeg, job, media, preset};
 
 /// A fresh folder for one test, removed when dropped.
 struct Folder(PathBuf);
@@ -262,4 +262,81 @@ fn a_fitted_video_is_under_the_target() {
         size > 500_000,
         "a fit should use most of the target: {size}"
     );
+}
+
+#[test]
+fn a_video_estimate_is_near_the_real_size() {
+    let folder = Folder::new("estimate");
+    let video = folder.0.join("Tatil 2026.mov");
+    make(
+        &video,
+        &[
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=s=640x360:r=25:d=20",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=d=20",
+            "-c:v",
+            "mpeg4",
+            "-q:v",
+            "2",
+        ],
+    );
+    let mp4 = preset::defaults()
+        .unwrap()
+        .into_iter()
+        .find(|p| p.output == OutputType::Mp4)
+        .unwrap();
+    let cancel = AtomicBool::new(false);
+    let facts = media::facts(&ffmpeg_exe(), &video).unwrap();
+    let guess = estimate::estimate(&ffmpeg_exe(), &mp4, &video, &facts, None, &cancel)
+        .unwrap()
+        .unwrap();
+    let outputs = job::prepare(&mp4, &video).unwrap();
+    job::convert(
+        &ffmpeg_exe(),
+        &mp4,
+        &video,
+        &outputs,
+        HwAccel::Off,
+        None,
+        &cancel,
+        |_, _| {},
+    )
+    .unwrap();
+    let actual = std::fs::metadata(&outputs[0]).unwrap().len();
+    let ratio = guess as f64 / actual as f64;
+    assert!(
+        (0.5..2.0).contains(&ratio),
+        "estimate {guess}, actual {actual}"
+    );
+}
+
+#[test]
+fn an_image_estimate_is_its_converted_size() {
+    let folder = Folder::new("estimate-image");
+    let png = folder.0.join("Kapadokya.png");
+    make(
+        &png,
+        &["-f", "lavfi", "-i", "testsrc=s=640x480", "-frames:v", "1"],
+    );
+    let jpg = preset::defaults()
+        .unwrap()
+        .into_iter()
+        .find(|p| p.output == OutputType::Jpg)
+        .unwrap();
+    let facts = media::facts(&ffmpeg_exe(), &png).unwrap();
+    let guess = estimate::estimate(
+        &ffmpeg_exe(),
+        &jpg,
+        &png,
+        &facts,
+        None,
+        &AtomicBool::new(false),
+    )
+    .unwrap();
+    assert!(guess.is_some_and(|bytes| bytes > 1000), "{guess:?}");
 }

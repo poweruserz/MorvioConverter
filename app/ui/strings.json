@@ -84,7 +84,12 @@
     "TrimClear": "Keep the whole file",
     "TrimHandle": "Drag to trim. I and O set the start and end at the playhead.",
     "ResizeMode": "Size",
-    "ResizeByPercent": "A percentage of the original"
+    "ResizeByPercent": "A percentage of the original",
+    "EstimateTitle": "Estimated size",
+    "FitImpossible": "Too small for this length: at least {0}",
+    "FitTarget": "Target size",
+    "FitOther": "Another size",
+    "FitMegabytes": "Size in MB"
   },
   "ar-EG": {
     "NavConvert": "تحويل",
@@ -1639,7 +1644,12 @@
     "TrimClear": "Dosyanın tamamını kullan",
     "TrimHandle": "Kırpmak için sürükleyin. I ve O başlangıcı ve bitişi oynatma çizgisine koyar.",
     "ResizeMode": "Boyut",
-    "ResizeByPercent": "Orijinalin yüzdesi"
+    "ResizeByPercent": "Orijinalin yüzdesi",
+    "EstimateTitle": "Tahmini boyut",
+    "FitImpossible": "Bu uzunluk için çok küçük: en az {0}",
+    "FitTarget": "Hedef boyut",
+    "FitOther": "Başka bir boyut",
+    "FitMegabytes": "MB cinsinden boyut"
   },
   "ur": {
     "NavConvert": "تبدیل کریں",

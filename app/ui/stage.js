@@ -2,7 +2,8 @@
 // its facts beside what the recipe makes of them. Previews of the selected file only.
 
 import { element, icon } from './dom.js';
-import { fileName } from './formats.js';
+import { resultOf } from './estimate-pure.js';
+import { extensionOf, fileName, kindOf } from './formats.js';
 import { currentLocale, formatSize, t } from './i18n.js';
 import * as studio from './studio.js';
 import { formatTick, formatTime, tickStep } from './timecode.js';
@@ -37,16 +38,28 @@ function channels(count) {
   return t('FactChannels', count);
 }
 
-/** The rows of the comparison: what is known about the file, as [label key, original, result]. */
+const pictureText = (width, height) => (width ? `${width} × ${height}` : '—');
+const soundText = (codec, count) => (count ? `${codec}, ${channels(count)}` : codec);
+
+/** The output's size once made, else the estimate. */
+function resultSize(file) {
+  if (file.job?.state === 'done') return formatSize(file.job.output_size);
+  return file.estimate?.bytes ? `≈ ${formatSize(file.estimate.bytes)}` : '—';
+}
+
+/** The rows of the comparison: what is known about the file and what the recipe makes of it. */
 function factRows(file) {
   const facts = file.facts ?? {};
+  const result = file.recipe ? resultOf(facts, file.recipe, studio.canTrim(file) ? file.trim : null) : null;
   const rows = [];
-  if (facts.width) rows.push(['FactPicture', `${facts.width} × ${facts.height}`]);
-  if (facts.duration) rows.push(['FactDuration', formatTick(facts.duration), file.trim && formatTick(file.trim.length)]);
-  if (facts.pages) rows.push(['FactPages', String(facts.pages)]);
-  if (facts.audio_codec) rows.push(['FactSound', `${codecName(facts.audio_codec)}, ${channels(facts.audio_channels)}`]);
-  // The result's size is unknown until it is estimated or made.
-  return [...rows.map(([key, value, result]) => [key, value, result || value]), ['FactSize', formatSize(file.size), '—']];
+  if (facts.width) rows.push(['FactPicture', pictureText(facts.width, facts.height), result && pictureText(result.width, result.height)]);
+  if (facts.duration) rows.push(['FactDuration', formatTick(facts.duration), result && (result.duration ? formatTick(result.duration) : '—')]);
+  if (facts.pages) rows.push(['FactPages', String(facts.pages), String(facts.pages)]);
+  if (facts.audio_codec) {
+    const sound = result?.sound;
+    rows.push(['FactSound', soundText(codecName(facts.audio_codec), facts.audio_channels), result && (sound ? soundText(sound.codec, sound.channels) : '—')]);
+  }
+  return [...rows.map(([key, value, made]) => [key, value, made ?? value, made !== null && made !== value]), ['FactSize', formatSize(file.size), resultSize(file), false]];
 }
 
 function compare(file) {
@@ -55,9 +68,46 @@ function compare(file) {
       'div',
       { className: 'compare-side' },
       element('h3', { textContent: t(titleKey) }),
-      element('dl', {}, ...factRows(file).flatMap((row) => [element('dt', { textContent: t(row[0]) }), element('dd', { textContent: row[index] })])),
+      element(
+        'dl',
+        {},
+        ...factRows(file).flatMap((row) => [element('dt', { textContent: t(row[0]) }), element('dd', { textContent: row[index], className: index === 2 && row[3] ? 'changed' : '' })]),
+      ),
     );
   return element('div', { className: 'compare' }, column('Original', 1), column('Result', 2));
+}
+
+function updateCompare() {
+  const table = compare(view.file);
+  view.parts.compare?.replaceWith(table);
+  view.parts.compare = table;
+}
+
+/** The made file, when it has a picture to show: a video's first frame or the image. */
+function madePicture(file) {
+  if (file.job?.state !== 'done' || file.job.outputs.length !== 1) return null;
+  const output = file.job.outputs[0];
+  return ['video', 'image'].includes(kindOf(extensionOf(output))) ? output : null;
+}
+
+/** Original and Result buttons over the preview of a converted file. */
+function pictureToggle(output) {
+  const show = async (which) => {
+    view.showing = which;
+    for (const button of buttons) button.ariaPressed = String(button.dataset.which === which);
+    const current = view;
+    const path = which === 'result' ? output : current.file.path;
+    const at = which === 'result' ? 0 : current.parts.timeline ? current.at : null;
+    const picture = await invoke('preview', { path, at }).catch(() => '');
+    if (picture && view === current && current.showing === which) current.parts.picture.src = picture;
+  };
+  const buttons = ['original', 'result'].map((which) => {
+    const button = element('button', { type: 'button', textContent: t(which === 'result' ? 'Result' : 'Original'), ariaPressed: String(which === 'original') });
+    button.dataset.which = which;
+    button.addEventListener('click', () => show(which));
+    return button;
+  });
+  return element('div', { className: 'picture-toggle', role: 'group' }, ...buttons);
 }
 
 function ruler(length) {
@@ -108,6 +158,11 @@ function showFrame() {
 
 function seek(at) {
   view.at = Math.min(duration(), Math.max(0, at));
+  if (view.showing === 'result') {
+    // Moving through the timeline shows the original again.
+    view.showing = 'original';
+    for (const button of column.querySelectorAll('.picture-toggle button')) button.ariaPressed = String(button.dataset.which === 'original');
+  }
   const { playhead, timeline, clock } = view.parts;
   const share = `${(view.at / Math.max(duration(), 0.001)) * 100}%`;
   playhead.style.left = share;
@@ -293,7 +348,7 @@ export function render() {
   const file = chosen[0];
   const before = view?.file === file ? view : null;
   const facts = file.facts;
-  view = { file, at: before?.at ?? 0, strip: before?.strip ?? null, peaks: before?.peaks ?? null, withFacts: Boolean(facts), parts: {} };
+  view = { file, at: before?.at ?? 0, strip: before?.strip ?? null, peaks: before?.peaks ?? null, withFacts: Boolean(facts), done: file.job?.state === 'done', showing: 'original', parts: {} };
   const parts = [element('header', { className: 'stage-head' }, element('h1', { textContent: fileName(file.path), title: file.path }))];
   if (facts?.audio_codec && !facts.video_codec) {
     view.parts.bigWave = element('canvas', { className: 'wave big-wave' });
@@ -302,7 +357,10 @@ export function render() {
     const src = before?.parts.picture?.src || file.thumb || '';
     view.parts.picture = element('img', { alt: '', src, hidden: !src });
     view.parts.picture.addEventListener('load', (event) => (event.target.hidden = false));
-    parts.push(element('div', { className: 'preview' }, view.parts.picture, src ? '' : element('span', { className: 'preview-badge', textContent: file.ext.toUpperCase() })));
+    const preview = element('div', { className: 'preview' }, view.parts.picture, src ? '' : element('span', { className: 'preview-badge', textContent: file.ext.toUpperCase() }));
+    const made = madePicture(file);
+    if (made) preview.append(pictureToggle(made));
+    parts.push(preview);
   }
   if (timed(file)) {
     view.parts.clock = element('span', { className: 'clock' });
@@ -326,9 +384,14 @@ studio.events.addEventListener('select', render);
 studio.events.addEventListener('trim', (event) => {
   if (view?.file.id !== event.detail) return;
   showTrim();
-  const table = compare(view.file);
-  view.parts.compare?.replaceWith(table);
-  view.parts.compare = table;
+  updateCompare();
+});
+studio.events.addEventListener('estimate', (event) => {
+  if (view?.file.id === event.detail) updateCompare();
+});
+studio.events.addEventListener('file', (event) => {
+  // A file finishing gets its made size and the Result picture.
+  if (view?.file.id === event.detail && view.done !== (view.file.job?.state === 'done')) render();
 });
 studio.events.addEventListener('preview', (event) => {
   if (view?.file.id !== event.detail) return;

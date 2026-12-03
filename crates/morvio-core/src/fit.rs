@@ -1,6 +1,7 @@
 //! Fit to size: the bitrates that make a file of a given length come out under a target size.
 
-use crate::{Error, OutputType};
+use crate::media::Facts;
+use crate::{Error, OutputType, Preset};
 
 /// Bitrates in kilobits (1000 bits) a second. `audio_kbps` 0 means no sound track.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -28,6 +29,26 @@ pub fn offered(output: OutputType) -> bool {
             | OutputType::Aac
             | OutputType::Ogg
     )
+}
+
+/// Whether `preset` asks for a target size its format can fit.
+pub fn wanted(preset: &Preset) -> bool {
+    let s = &preset.settings;
+    s.target_size > 0 && !s.enable_ffmpeg_custom_command && offered(preset.output)
+}
+
+/// The bitrates that fit `length` seconds of a file with `facts` into the target of `preset`:
+/// the picture if the format keeps one, and the sound at the recipe's bitrate if it is kept.
+pub fn for_file(preset: &Preset, facts: &Facts, length: f64) -> Result<Fit, Error> {
+    let s = &preset.settings;
+    let video_output = matches!(
+        preset.output,
+        OutputType::Mp4 | OutputType::Mkv | OutputType::Webm
+    );
+    let has_video = video_output && facts.video_codec.is_some();
+    let sound = facts.audio_codec.is_some() && (!video_output || s.enable_audio);
+    let audio_kbps = sound.then(|| u32::try_from(s.audio_bitrate).unwrap_or(0));
+    bitrates(s.target_size, length, has_video, audio_kbps)
 }
 
 /// The bitrates that fit `duration` seconds into `target_bytes`. A video gets what the sound at

@@ -206,5 +206,8 @@ export function addStep(step, preset, defaults) {
       if (has(defaults, 'enable_audio')) s.enable_audio = false;
       else s.audio_channel_count = 1;
       break;
+    case 'fit':
+      s.target_size = 25_000_000;
+      break;
   }
 }

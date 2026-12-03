@@ -5,13 +5,16 @@
 use std::collections::HashMap;
 use std::hash::Hash;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
+use morvio_core::ffmpeg::Trim;
 use morvio_core::media::{self, Facts};
-use morvio_core::{ffmpeg, images};
+use morvio_core::{Error, Preset, estimate as size, ffmpeg, images};
+use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
 /// Queue thumbnails and filmstrip frames are this wide; the stage's large picture is wider.
@@ -29,6 +32,8 @@ pub struct Previews {
     stills: Mutex<HashMap<Key, String>>,
     filmstrips: Mutex<HashMap<Key, Vec<String>>>,
     waveforms: Mutex<HashMap<Key, Vec<f32>>>,
+    /// The newest estimate's number and the flag that stops it when a newer one comes.
+    estimating: Mutex<(u64, Arc<AtomicBool>)>,
 }
 
 fn key(path: &Path) -> Key {
@@ -169,4 +174,57 @@ pub async fn waveform(app: AppHandle, path: PathBuf) -> Result<Vec<f32>, String>
         })
     })
     .await
+}
+
+/// Why there is no estimate: `needed_bytes` is the smallest target that works when the target
+/// size is too small.
+#[derive(Debug, Serialize)]
+pub struct Refusal {
+    needed_bytes: Option<u64>,
+    message: String,
+}
+
+impl From<String> for Refusal {
+    fn from(message: String) -> Self {
+        Self {
+            needed_bytes: None,
+            message,
+        }
+    }
+}
+
+/// The likely size of converting `path` with `preset` and `trim`, or none when there is no good
+/// guess. Each call stops the estimate of any call with a lower `generation`, which then gives none.
+#[tauri::command]
+pub async fn estimate(
+    app: AppHandle,
+    path: PathBuf,
+    preset: Preset,
+    trim: Option<Trim>,
+    generation: u64,
+) -> Result<Option<u64>, Refusal> {
+    let cancel = {
+        let previews = app.state::<Previews>();
+        let mut newest = crate::lock(&previews.estimating);
+        if generation < newest.0 {
+            return Ok(None);
+        }
+        newest.1.store(true, Ordering::Relaxed);
+        *newest = (generation, Arc::new(AtomicBool::new(false)));
+        Arc::clone(&newest.1)
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let facts = facts_of(&app, &path)?;
+        match size::estimate(&ffmpeg_exe(), &preset, &path, &facts, trim, &cancel) {
+            Ok(bytes) => Ok(bytes),
+            Err(Error::Cancelled) => Ok(None),
+            Err(error @ Error::FitImpossible { needed_bytes }) => Err(Refusal {
+                needed_bytes: Some(needed_bytes),
+                message: error.to_string(),
+            }),
+            Err(error) => Err(error.to_string().into()),
+        }
+    })
+    .await
+    .map_err(|e| Refusal::from(e.to_string()))?
 }

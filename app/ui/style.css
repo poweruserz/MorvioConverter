@@ -275,3 +275,12 @@ input.switch:checked::after { inset-inline-start: 17px; background: var(--accent
 .trim-head .muted { margin-inline-end: auto; font-size: 12px; }
 .trim-row { display: flex; align-items: center; gap: 6px; }
 .trim-row .time { flex: 1; width: 0; padding: 4px 6px; text-align: center; }
+
+/* Estimates and results */
+.compare dd.changed { color: var(--accent); }
+.estimate { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.estimate-value { font-weight: 700; }
+.estimate.refused .estimate-value { color: var(--error); font-weight: 600; text-align: end; }
+.picture-toggle { position: absolute; top: 10px; right: 10px; display: flex; padding: 2px; border-radius: var(--r-control); background: rgb(0 0 0 / 0.6); }
+.picture-toggle button { padding: 4px 10px; border: 0; border-radius: 4px; background: transparent; color: var(--muted); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.picture-toggle button[aria-pressed="true"] { background: var(--raised); color: var(--text); }

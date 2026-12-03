@@ -526,7 +526,8 @@ fn main() -> tauri::Result<()> {
             previews::thumbnail,
             previews::preview,
             previews::filmstrip,
-            previews::waveform
+            previews::waveform,
+            previews::estimate
         ])
         .setup(move |app| {
             let handle = app.handle().clone();

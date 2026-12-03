@@ -233,9 +233,7 @@ impl Job<'_> {
     /// The bitrates that fit the recipe's target size, or None when it has none or the format
     /// has no bitrate to fit.
     fn fit_for(&self, input: &Path) -> Result<Option<Fit>, Error> {
-        let s = &self.preset.settings;
-        let output = self.preset.output;
-        if s.target_size == 0 || s.enable_ffmpeg_custom_command || !fit::offered(output) {
+        if !fit::wanted(self.preset) {
             return Ok(None);
         }
         let facts = media::facts(self.ffmpeg, input)?;
@@ -243,11 +241,7 @@ impl Job<'_> {
         let length = self
             .trim
             .map_or(duration, |t| t.length.min(duration - t.start));
-        let video_output = matches!(output, OutputType::Mp4 | OutputType::Mkv | OutputType::Webm);
-        let has_video = video_output && facts.video_codec.is_some();
-        let sound = facts.audio_codec.is_some() && (!video_output || s.enable_audio);
-        let audio_kbps = sound.then(|| u32::try_from(s.audio_bitrate).unwrap_or(0));
-        fit::bitrates(s.target_size, length, has_video, audio_kbps).map(Some)
+        fit::for_file(self.preset, &facts, length).map(Some)
     }
 
     fn encode(
@@ -415,7 +409,7 @@ fn parse_ffmpeg_version(text: &str) -> Option<(u32, u32)> {
 }
 
 /// Runs one pass; `length_us`, when known, is the output's length, else the input's duration is used.
-fn run_pass(
+pub(crate) fn run_pass(
     ffmpeg_exe: &Path,
     pass: &Pass,
     length_us: Option<u64>,
@@ -482,7 +476,7 @@ fn run_pass(
 
 /// Creates a new folder in the temp folder that only this user can open (0700 on Unix).
 /// Creation fails on any existing name, so a planted folder or link is never used.
-fn private_temp_dir() -> Result<PathBuf, Error> {
+pub(crate) fn private_temp_dir() -> Result<PathBuf, Error> {
     static NEXT: AtomicU64 = AtomicU64::new(0);
     #[cfg_attr(not(unix), expect(unused_mut, reason = "only Unix sets a mode"))]
     let mut builder = fs::DirBuilder::new();

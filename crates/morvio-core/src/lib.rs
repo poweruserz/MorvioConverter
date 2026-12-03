@@ -5,6 +5,7 @@
 //! (`tests/golden.rs`) checks them against the commands that app builds for every default preset.
 
 mod error;
+pub mod estimate;
 pub mod ffmpeg;
 pub mod fit;
 pub mod images;

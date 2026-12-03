@@ -74,3 +74,10 @@ test('adding sound to a wav makes it mono', () => {
 test('the format step of an mp4 edits quality, speed and bitrate', () =>
   assert.deepEqual(fieldsOf('format', MP4), ['video_quality', 'video_encoding_speed', 'audio_bitrate']));
 test('the resize step of a jpg edits the image scale', () => assert.deepEqual(fieldsOf('resize', JPG), ['image_scale']));
+
+test('adding fit to size starts at 25 MB', () => {
+  const preset = structuredClone(mp4);
+  addStep('fit', preset, MP4);
+  assert.equal(preset.settings.target_size, 25_000_000);
+  assert.equal(applies('fit', preset, MP4), true);
+});

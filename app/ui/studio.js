@@ -4,6 +4,7 @@
 import { extensionOf, kindOf } from './formats.js';
 import { t } from './i18n.js';
 import { events as store, savedPresets } from './store.js';
+import { makeLatest } from './estimate-pure.js';
 import { limit } from './scheduler.js';
 import { defaultRecipe, groupOf } from './studio-pure.js';
 import { clampTrim } from './timecode.js';
@@ -24,7 +25,7 @@ export const selection = new Set();
 /**
  * `files` when files come or go, `select` when the selection changes, `file` (detail: id) when one
  * changes, `preview` (detail: id) when its facts or thumbnail arrive, `trim` (detail: id) when its
- * trim changes.
+ * trim changes, `estimate` (detail: id) when its estimated size arrives.
  */
 export const events = new EventTarget();
 
@@ -198,6 +199,44 @@ function updateCount() {
 }
 
 // After recipes are saved, waiting files that were not edited get the recipes that now apply to them.
+const estimates = makeLatest();
+let estimateTimer = 0;
+
+/**
+ * Asks for the estimated size of the one selected file, 400 ms after the selection, its recipe or
+ * its trim last changed. `file.estimate` is `{bytes}` (null bytes: no guess), `{needed}` when the
+ * target size is too small, or null while it is worked out; answers to older requests are dropped.
+ */
+function estimateLater() {
+  clearTimeout(estimateTimer);
+  const chosen = selected();
+  const file = chosen.length === 1 ? chosen[0] : null;
+  if (!file?.facts || file.job || !file.recipe) return;
+  file.estimate = null;
+  estimateTimer = setTimeout(async () => {
+    const generation = estimates.next();
+    const request = { path: file.path, preset: file.recipe, trim: canTrim(file) ? file.trim : null, generation };
+    const answer = await invoke('estimate', request).then(
+      (bytes) => ({ bytes }),
+      (refusal) => (refusal?.needed_bytes ? { needed: refusal.needed_bytes } : { bytes: null }),
+    );
+    if (!estimates.isCurrent(generation)) return;
+    file.estimate = answer;
+    emit('estimate', file.id);
+  }, 400);
+}
+
+events.addEventListener('select', estimateLater);
+events.addEventListener('trim', estimateLater);
+events.addEventListener('file', (event) => {
+  // Progress of a converting file changes nothing; an edited recipe does.
+  if (selection.has(event.detail) && !byId(event.detail)?.job) estimateLater();
+});
+events.addEventListener('preview', (event) => {
+  const file = byId(event.detail);
+  if (selection.has(event.detail) && file?.facts && file.estimate === undefined) estimateLater();
+});
+
 store.addEventListener('saved', async () => {
   readRecipes();
   const plain = files.filter((file) => !file.job && !file.edited);
