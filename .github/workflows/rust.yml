@@ -74,6 +74,9 @@ jobs:
       - name: Test
         run: cargo test --workspace --locked
 
+      - name: Test the window's helpers
+        run: node --test app/ui/tests/*.test.mjs
+
       - name: Run every default preset
         run: |
           # The DVD presets write to the Videos and Music folders, which a runner's home lacks.

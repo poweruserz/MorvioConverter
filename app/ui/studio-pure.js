@@ -1,0 +1,32 @@
+// The Studio's rules that need no window, so `node --test` can check them.
+
+// Formats most people want, so a new kind of file starts with one of them.
+const POPULAR = ['mp4', 'mp3', 'jpg', 'png', 'pdf'];
+
+/** Where a file shows in the queue: waiting, converting, done or failed. */
+export function groupOf(file) {
+  switch (file.job?.state) {
+    case undefined:
+      return 'waiting';
+    case 'queued':
+    case 'running':
+      return 'converting';
+    case 'done':
+      return 'done';
+    default:
+      return 'failed';
+  }
+}
+
+/**
+ * The recipe a new file starts with: the one last picked for its extension if it still accepts
+ * the file, else the most popular output, else the first. `outputOf(name)` is a recipe's output.
+ */
+export function defaultRecipe(ext, names, remembered, outputOf) {
+  if (names.includes(remembered[ext])) return remembered[ext];
+  const rank = (name) => {
+    const index = POPULAR.indexOf(outputOf(name));
+    return index < 0 ? POPULAR.length : index;
+  };
+  return names.reduce((best, name) => (rank(name) < rank(best) ? name : best), names[0]) ?? null;
+}

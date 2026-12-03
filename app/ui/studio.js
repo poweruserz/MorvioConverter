@@ -1,0 +1,202 @@
+// The Studio's files: what was added, the recipe each one gets, its edits and its conversion.
+// The queue, stage and recipe columns draw from here and listen to `events`.
+
+import { extensionOf, kindOf } from './formats.js';
+import { t } from './i18n.js';
+import { events as store, savedPresets } from './store.js';
+import { defaultRecipe, groupOf } from './studio-pure.js';
+
+const { invoke } = window.__TAURI__.core;
+const { listen } = window.__TAURI__.event;
+const { open } = window.__TAURI__.dialog;
+const { getCurrentWebview } = window.__TAURI__.webview;
+
+/**
+ * Every file in the queue: `{id, path, size, ext, kind, names, recipeName, recipe, edited, trim,
+ * facts, thumb, job}`. `names` are the recipes that accept it; `recipe` is this file's own copy of
+ * the chosen one, edits included; `job` is null until it is converted.
+ */
+export const files = [];
+/** Ids of the selected files. */
+export const selection = new Set();
+/** `files` when files come or go, `select` when the selection changes, `file` (detail: id) when one changes. */
+export const events = new EventTarget();
+
+const GROUPS = ['waiting', 'converting', 'done', 'failed'];
+const CHOICES_KEY = 'morvio.formatChoices';
+const choices = JSON.parse(localStorage.getItem(CHOICES_KEY) ?? '{}');
+let recipes = new Map();
+let nextId = 1;
+let anchor = null;
+
+const emit = (type, detail) => events.dispatchEvent(new CustomEvent(type, { detail }));
+const readRecipes = () => (recipes = new Map(savedPresets().map((p) => [p.name, p])));
+const copyOf = (name) => (recipes.has(name) ? structuredClone(recipes.get(name)) : null);
+const outputOf = (name) => recipes.get(name)?.output;
+readRecipes();
+
+/** The files in the order the queue shows them: by group, then as added. */
+export const ordered = () => GROUPS.flatMap((group) => files.filter((file) => groupOf(file) === group));
+export const selected = () => ordered().filter((file) => selection.has(file.id));
+export const byId = (id) => files.find((file) => file.id === id);
+/** Files that will convert when Convert is pressed. */
+export const waiting = () => files.filter((file) => !file.job && !file.starting && file.recipe);
+
+function newFile(path, size, names, recipeName) {
+  const ext = extensionOf(path);
+  return { id: nextId++, path, size, ext, kind: kindOf(ext), names, recipeName, recipe: copyOf(recipeName), edited: false, trim: null, facts: null, thumb: null, job: null };
+}
+
+/** Adds files and folders (opened recursively); a file already waiting is not added twice. */
+export async function addPaths(paths) {
+  if (!paths.length) return;
+  invoke('keep_open');
+  const present = new Set(files.filter((file) => !file.job).map((file) => file.path));
+  const added = [];
+  for (const info of await invoke('inspect', { paths })) {
+    if (present.has(info.path)) continue;
+    present.add(info.path);
+    const ext = extensionOf(info.path);
+    added.push(newFile(info.path, info.size, info.presets, defaultRecipe(ext, info.presets, choices, outputOf)));
+  }
+  files.push(...added);
+  emit('files');
+  if (added.length && !selection.size) select(added[0].id);
+}
+
+export async function pickFiles() {
+  const paths = await open({ multiple: true, directory: false, title: t('AddFiles') });
+  if (paths) await addPaths([paths].flat());
+}
+
+/** Removes files that are not converting. */
+export function remove(ids) {
+  const gone = new Set(ids.filter((id) => groupOf(byId(id) ?? {}) !== 'converting'));
+  if (!gone.size) return;
+  for (let index = files.length - 1; index >= 0; index--) if (gone.has(files[index].id)) files.splice(index, 1);
+  for (const id of gone) selection.delete(id);
+  emit('files');
+  if (!selection.size && files.length) select(ordered()[0].id);
+  else emit('select');
+}
+
+/** Selects `id` alone, or adds or removes it (`extend`), or the files from the last pick to it (`range`). */
+export function select(id, { extend = false, range = false } = {}) {
+  const list = ordered().map((file) => file.id);
+  if (range && anchor !== null && list.includes(anchor)) {
+    const [from, to] = [list.indexOf(anchor), list.indexOf(id)].sort((a, b) => a - b);
+    if (!extend) selection.clear();
+    for (const each of list.slice(from, to + 1)) selection.add(each);
+  } else if (extend) {
+    if (selection.has(id) && selection.size > 1) selection.delete(id);
+    else selection.add(id);
+    anchor = id;
+  } else {
+    selection.clear();
+    selection.add(id);
+    anchor = id;
+  }
+  emit('select');
+}
+
+/** Gives the waiting files among `ids` the recipe `name`, dropping their edits. */
+export function setRecipe(ids, name) {
+  for (const file of ids.map(byId)) {
+    if (!file || file.job || !file.names.includes(name)) continue;
+    file.recipeName = name;
+    file.recipe = copyOf(name);
+    file.edited = false;
+    choices[file.ext] = name;
+    emit('file', file.id);
+  }
+  localStorage.setItem(CHOICES_KEY, JSON.stringify(choices));
+}
+
+/** Call after changing the `recipe` of the files `ids` in place. */
+export function edited(ids) {
+  for (const file of ids.map(byId)) {
+    if (!file) continue;
+    file.edited = true;
+    emit('file', file.id);
+  }
+}
+
+/** Converts every waiting file with its own recipe. */
+export async function convertAll() {
+  const ready = waiting();
+  if (!ready.length) return;
+  for (const file of ready) file.starting = true;
+  emit('files');
+  await invoke('convert', { files: ready.map((file) => ({ path: file.path, preset: file.recipe })) });
+  // Events may have arrived before the answer, or not yet: the list settles which file is which.
+  for (const job of await invoke('jobs')) onJob(job);
+}
+
+export const cancel = (file) => invoke('cancel', { id: file.job.id });
+
+/** Takes finished files out of the queue. */
+export async function clearFinished() {
+  await invoke('clear_finished');
+  remove(files.filter((file) => ['done', 'failed'].includes(groupOf(file))).map((file) => file.id));
+}
+
+/** A conversion changed: the file that started it shows it; a right-click job adds a file. */
+function onJob(job) {
+  let file =
+    files.find((f) => f.job?.id === job.id) ?? files.find((f) => f.starting && !f.job && f.path === job.input && f.recipe?.name === job.preset);
+  const isNew = !file;
+  if (isNew) {
+    file = newFile(job.input, job.input_size, [], job.preset);
+    files.push(file);
+  }
+  if (file.job && file.job.revision > job.revision) return;
+  const moved = groupOf(file) !== groupOf({ job });
+  file.starting = false;
+  file.job = job;
+  if (isNew || moved) emit('files');
+  else emit('file', file.id);
+  if (isNew && !selection.size) select(file.id);
+  updateCount();
+}
+
+function updateCount() {
+  const active = files.filter((file) => groupOf(file) === 'converting').length;
+  const count = document.getElementById('active-count');
+  count.hidden = active === 0;
+  count.textContent = active;
+}
+
+// After recipes are saved, waiting files that were not edited get the recipes that now apply to them.
+store.addEventListener('saved', async () => {
+  readRecipes();
+  const plain = files.filter((file) => !file.job && !file.edited);
+  if (!plain.length) return;
+  const infos = new Map((await invoke('inspect', { paths: plain.map((file) => file.path) })).map((info) => [info.path, info]));
+  for (const file of plain) {
+    file.names = infos.get(file.path)?.presets ?? [];
+    if (!file.names.includes(file.recipeName)) file.recipeName = defaultRecipe(file.ext, file.names, choices, outputOf);
+    file.recipe = copyOf(file.recipeName);
+  }
+  emit('files');
+});
+
+document.addEventListener('keydown', (event) => {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'o') {
+    event.preventDefault();
+    pickFiles();
+  } else if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+    event.preventDefault();
+    convertAll();
+  }
+});
+
+const overlay = document.getElementById('drop-overlay');
+await getCurrentWebview().onDragDropEvent(({ payload }) => {
+  overlay.hidden = !(payload.type === 'enter' || payload.type === 'over');
+  if (payload.type === 'drop') {
+    document.dispatchEvent(new CustomEvent('show-view', { detail: 'studio' }));
+    addPaths(payload.paths);
+  }
+});
+await listen('job', (event) => onJob(event.payload));
+for (const job of await invoke('jobs')) onJob(job);

@@ -181,7 +181,8 @@ async fn inspect(state: State<'_, AppState>, paths: Vec<PathBuf>) -> Result<Vec<
 #[derive(Deserialize)]
 struct ConvertRequest {
     path: PathBuf,
-    preset: String,
+    /// The recipe as the window shows it, with this file's edits.
+    preset: Preset,
 }
 
 /// Starts converting the files; returns their job ids, in order.
@@ -189,7 +190,7 @@ struct ConvertRequest {
 fn convert(app: AppHandle, files: Vec<ConvertRequest>) -> Vec<u64> {
     files
         .into_iter()
-        .map(|file| add_job(&app, &file.preset, file.path))
+        .map(|file| add_job(&app, Ok(file.preset), file.path))
         .collect()
 }
 
@@ -318,16 +319,17 @@ fn handle_launch(app: &AppHandle, args: &[String], cwd: &Path) {
         eprintln!("cannot open the window: {error}");
     }
     if let Some(name) = preset {
+        let found = preset::find(&lock(&app.state::<AppState>().presets), &name).cloned();
         for file in files {
-            add_job(app, &name, file);
+            add_job(app, found.clone().ok_or_else(|| name.clone()), file);
         }
     }
 }
 
-fn add_job(app: &AppHandle, preset_name: &str, input: PathBuf) -> u64 {
+/// Queues `input`; `preset` is the recipe to use, or the name of one that does not exist.
+fn add_job(app: &AppHandle, preset: Result<Preset, String>, input: PathBuf) -> u64 {
     stop_pending_exit(app);
     let state = app.state::<AppState>();
-    let preset = preset::find(&lock(&state.presets), preset_name).cloned();
     let id = state.next_id.fetch_add(1, Ordering::Relaxed);
     let cancel = Arc::new(AtomicBool::new(false));
     let mut view = JobView {
@@ -335,7 +337,10 @@ fn add_job(app: &AppHandle, preset_name: &str, input: PathBuf) -> u64 {
         revision: 0,
         input_size: std::fs::metadata(&input).map_or(0, |m| m.len()),
         input: input.clone(),
-        preset: preset_name.to_owned(),
+        preset: match &preset {
+            Ok(preset) => preset.name.clone(),
+            Err(name) => name.clone(),
+        },
         outputs: Vec::new(),
         output_size: 0,
         state: "queued",
@@ -343,16 +348,16 @@ fn add_job(app: &AppHandle, preset_name: &str, input: PathBuf) -> u64 {
         progress: 0.0,
         error: String::new(),
     };
-    if preset.is_none() {
+    if let Err(name) = &preset {
         view.state = "failed";
-        view.error = format!("no preset named `{preset_name}`");
+        view.error = format!("no preset named `{name}`");
     }
     let _ = app.emit("job", &view);
     lock(&state.jobs).push(Job {
         view,
         cancel: Arc::clone(&cancel),
     });
-    if let Some(preset) = preset {
+    if let Ok(preset) = preset {
         state.queue.push(Task {
             id,
             preset,

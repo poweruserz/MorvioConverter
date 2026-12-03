@@ -2,6 +2,8 @@
 
 import { t, useLanguage } from './i18n.js';
 import * as settingsView from './options.js';
+import * as queueView from './queue.js';
+import * as stageView from './stage.js';
 import { data, discard, events, isDirty, save } from './store.js';
 
 const { invoke } = window.__TAURI__.core;
@@ -23,6 +25,8 @@ function showView(name) {
 async function applyLanguage() {
   await useLanguage(data.settings.language);
   document.title = 'Morvio Converter';
+  queueView.render();
+  stageView.render();
   settingsView.render();
 }
 

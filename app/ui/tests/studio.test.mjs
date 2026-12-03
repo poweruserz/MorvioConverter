@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { defaultRecipe, groupOf } from '../studio-pure.js';
+
+const outputOf = (name) => name.slice(3).toLowerCase();
+
+test('a queued job is converting', () => assert.equal(groupOf({ job: { state: 'queued' } }), 'converting'));
+test('a file with a job in progress is converting', () => assert.equal(groupOf({ job: { state: 'running' } }), 'converting'));
+test('a finished job is done', () => assert.equal(groupOf({ job: { state: 'done' } }), 'done'));
+test('a cancelled job counts as failed', () => assert.equal(groupOf({ job: { state: 'cancelled' } }), 'failed'));
+test('a file without a job is waiting', () => assert.equal(groupOf({ job: null }), 'waiting'));
+
+test('the remembered recipe wins when it still accepts the file', () =>
+  assert.equal(defaultRecipe('mov', ['To Mp4', 'To Webm'], { mov: 'To Webm' }, outputOf), 'To Webm'));
+test('a remembered recipe that no longer accepts the file is ignored', () =>
+  assert.equal(defaultRecipe('mov', ['To Avi', 'To Mp4'], { mov: 'To Webm' }, outputOf), 'To Mp4'));
+test('mp4 is the default for video when nothing is remembered', () =>
+  assert.equal(defaultRecipe('mov', ['To Avi', 'To Mp4'], {}, outputOf), 'To Mp4'));
+test('the first recipe is the default when none is popular', () =>
+  assert.equal(defaultRecipe('xyz', ['To Ogg', 'To Avi'], {}, outputOf), 'To Ogg'));
+test('a file no recipe accepts has no default', () => assert.equal(defaultRecipe('txt', [], {}, outputOf), null));

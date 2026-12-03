@@ -22,7 +22,13 @@
     "Saved": "Saved",
     "SystemLanguage": "System language ({0})",
     "AppliesOnRestart": "Takes effect the next time the app starts",
-    "NavHistory": "History"
+    "NavHistory": "History",
+    "QueueTitle": "Queue",
+    "QueueWaiting": "Waiting",
+    "QueueConverting": "Converting",
+    "QueueDone": "Done",
+    "QueueFailed": "Failed",
+    "SelectedCount": "{0} files selected"
   },
   "ar-EG": {
     "NavConvert": "تحويل",
@@ -591,7 +597,13 @@
     "AppliesOnRestart": "Uygulama yeniden açılınca geçerli olur",
     "HardwareAccelerationMode": "Donanım hızlandırma",
     "HardwareAccelerationModeOffName": "Kapalı",
-    "NavHistory": "Geçmiş"
+    "NavHistory": "Geçmiş",
+    "QueueTitle": "Kuyruk",
+    "QueueWaiting": "Sırada",
+    "QueueConverting": "Dönüşüyor",
+    "QueueDone": "Bitti",
+    "QueueFailed": "Olmadı",
+    "SelectedCount": "{0} dosya seçili"
   },
   "ur": {
     "NavConvert": "تبدیل کریں",
