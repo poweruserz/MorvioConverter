@@ -112,7 +112,9 @@ def convert(morvio: str, preset: str, sample: Path) -> str | None:
     outputs = [Path(o) for line in result.stdout.splitlines() if " -> " in line for o in line.split(" -> ", 1)[1].split(", ")]
     error = None
     if result.returncode != 0:
-        error = ((result.stderr or result.stdout).strip().splitlines() or ["failed"])[-1]
+        lines = [line.strip() for line in (result.stderr or result.stdout).splitlines()]
+        lines = [line for line in lines if line and not line.startswith("Error: ")]
+        error = " | ".join(lines[-3:]) or "failed"
     elif not outputs or any(not o.is_file() or o.stat().st_size == 0 for o in outputs):
         error = f"missing or empty output: {[str(o) for o in outputs]}"
     for output in outputs:

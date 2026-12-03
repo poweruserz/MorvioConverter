@@ -4,7 +4,7 @@
 
 use std::fs::File;
 use std::io::{BufReader, BufWriter, Cursor, Write};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::OnceLock;
 
 use image::codecs::avif::AvifEncoder;
@@ -35,6 +35,9 @@ pub const FFMPEG_DECODED: [&str; 4] = ["avif", "heic", "heif", "psd"];
 
 const CAMERA_RAW: [&str; 5] = ["arw", "cr2", "dng", "nef", "raf"];
 
+/// The image crate's default allocation limit, applied to sizes read from DDS and SVG headers too.
+const MAX_IMAGE_BYTES: u64 = 512 * 1024 * 1024;
+
 /// Reads `input` (lowercase extension `ext`) as one image, turned upright as its metadata says.
 pub fn decode(input: &Path, ext: &str) -> Result<DynamicImage, Error> {
     match ext {
@@ -62,9 +65,20 @@ fn render_svg(input: &Path) -> Result<DynamicImage, Error> {
         ..Default::default()
     };
     options.fontdb_mut().load_system_fonts();
+    // Only images in the SVG's folder or below: an absolute or `..` path would copy any image on
+    // the disk into the output, and on Windows a `\\server\share` path sends the user's credentials.
+    let read_file = resvg::usvg::ImageHrefResolver::default_string_resolver();
+    options.image_href_resolver.resolve_string = Box::new(move |href, options| {
+        Path::new(href)
+            .components()
+            .all(|c| matches!(c, Component::Normal(_) | Component::CurDir))
+            .then(|| read_file(href, options))
+            .flatten()
+    });
     let tree =
         resvg::usvg::Tree::from_data(&std::fs::read(input)?, &options).map_err(decode_error)?;
     let size = tree.size().to_int_size();
+    check_size(size.width(), size.height())?;
     let mut pixmap = resvg::tiny_skia::Pixmap::new(size.width(), size.height())
         .ok_or_else(|| Error::Decode("the SVG has no size".to_owned()))?;
     resvg::render(
@@ -79,6 +93,7 @@ fn decode_dds(input: &Path) -> Result<DynamicImage, Error> {
     let mut decoder =
         dds::Decoder::new(BufReader::new(File::open(input)?)).map_err(decode_error)?;
     let size = decoder.main_size();
+    check_size(size.width, size.height)?;
     let mut data = vec![0_u8; usize::try_from(size.pixels() * 4).map_err(decode_error)?];
     let view = dds::ImageViewMut::new(&mut data, size, dds::ColorFormat::RGBA_U8)
         .ok_or_else(|| Error::Decode("invalid DDS size".to_owned()))?;
@@ -109,6 +124,16 @@ fn decode_raw(input: &Path) -> Result<DynamicImage, Error> {
         img.apply_orientation(orientation);
     }
     Ok(img)
+}
+
+/// Refuses an image whose RGBA pixels would take more than [`MAX_IMAGE_BYTES`].
+fn check_size(width: u32, height: u32) -> Result<(), Error> {
+    if u64::from(width) * u64::from(height) > MAX_IMAGE_BYTES / 4 {
+        return Err(Error::Decode(format!(
+            "{width} x {height} pixels is too large"
+        )));
+    }
+    Ok(())
 }
 
 fn rgba(width: u32, height: u32, data: Vec<u8>) -> Result<DynamicImage, Error> {
@@ -336,6 +361,45 @@ fn pdf_error(e: impl std::fmt::Display) -> Error {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn svg_reads_images_only_from_its_own_folder() {
+        let dir = std::env::temp_dir().join(format!("morvio-svg-test-{}", std::process::id()));
+        let svg_dir = dir.join("svg");
+        std::fs::create_dir_all(&svg_dir).unwrap();
+        let red = RgbaImage::from_pixel(4, 4, image::Rgba([255, 0, 0, 255]));
+        red.save(dir.join("outside.png")).unwrap();
+        red.save(svg_dir.join("inside.png")).unwrap();
+        let outside = dir.join("outside.png").to_str().unwrap().to_owned();
+
+        let center_pixel = |href: &str| {
+            let svg = svg_dir.join("test.svg");
+            std::fs::write(
+                &svg,
+                format!(r#"<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><image href="{href}" width="4" height="4"/></svg>"#),
+            )
+            .unwrap();
+            render_svg(&svg).unwrap().to_rgba8().get_pixel(2, 2).0
+        };
+        let pixels = ["inside.png", "../outside.png", outside.as_str()].map(center_pixel);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(pixels, [[255, 0, 0, 255], [0, 0, 0, 0], [0, 0, 0, 0]]);
+    }
+
+    #[test]
+    fn a_huge_size_in_an_svg_header_is_refused_before_allocating() {
+        let dir = std::env::temp_dir().join(format!("morvio-svg-huge-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let svg = dir.join("huge.svg");
+        std::fs::write(
+            &svg,
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="100000" height="100000"/>"#,
+        )
+        .unwrap();
+        let result = render_svg(&svg);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(matches!(result, Err(Error::Decode(_))));
+    }
 
     fn sized(width: u32, height: u32) -> DynamicImage {
         DynamicImage::new_rgba8(width, height)

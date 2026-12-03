@@ -35,10 +35,14 @@ jobs:
         run: |
           case "$RUNNER_OS" in
             Linux) sudo apt-get update && sudo apt-get install -y ffmpeg ;;
-            macOS) brew install ffmpeg ;;
+            # Homebrew's ffmpeg has no vorbis, theora or rubberband, which the Ogg, WebM and pitch presets use.
+            macOS) brew install ffmpeg-full && echo "$(brew --prefix ffmpeg-full)/bin" >> "$GITHUB_PATH" ;;
             Windows) choco install ffmpeg -y --no-progress ;;
           esac
-          ffmpeg -version | head -1
+          case "$RUNNER_OS" in
+            macOS) "$(brew --prefix ffmpeg-full)/bin/ffmpeg" -version | head -1 ;;
+            *) ffmpeg -version | head -1 ;;
+          esac
 
       - name: Install pdfium
         # Pinned build, checked against the hash of the archive tested locally.
@@ -50,7 +54,8 @@ jobs:
           esac
           mkdir -p "$RUNNER_TEMP/pdfium" && cd "$RUNNER_TEMP/pdfium"
           curl -fsSL -o "$asset" "https://github.com/bblanchon/pdfium-binaries/releases/download/chromium/8125/$asset"
-          echo "$sha  $asset" | shasum -a 256 -c -
+          if command -v sha256sum > /dev/null; then sum="sha256sum"; else sum="shasum -a 256"; fi
+          echo "$sha  $asset" | $sum -c -
           tar -xzf "$asset" "$lib"
           echo "MORVIO_PDFIUM=$RUNNER_TEMP/pdfium/$lib" >> "$GITHUB_ENV"
 
@@ -70,6 +75,11 @@ jobs:
 
       - name: Run every default preset
         run: |
+          # The DVD presets write to the Videos and Music folders, which a runner's home lacks.
+          if [ "$RUNNER_OS" = Linux ]; then
+            mkdir -p ~/.config
+            printf '%s\n' 'XDG_VIDEOS_DIR="$HOME/Videos"' 'XDG_MUSIC_DIR="$HOME/Music"' > ~/.config/user-dirs.dirs
+          fi
           python -m pip install --disable-pip-version-check -q pillow==13.0.0 pillow-heif==1.9.0
           cargo build -p morvio-cli --locked
           python tools/e2e_presets.py target/debug/morvio
