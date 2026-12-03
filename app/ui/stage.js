@@ -2,7 +2,7 @@
 // its facts beside what the recipe makes of them. Previews of the selected file only.
 
 import { element, icon } from './dom.js';
-import { resultOf } from './estimate-pure.js';
+import { pictureText, resultOf } from './estimate-pure.js';
 import { extensionOf, fileName, kindOf } from './formats.js';
 import { currentLocale, formatSize, t } from './i18n.js';
 import * as studio from './studio.js';
@@ -38,7 +38,6 @@ function channels(count) {
   return t('FactChannels', count);
 }
 
-const pictureText = (width, height) => (width ? `${width} × ${height}` : '—');
 const soundText = (codec, count) => (count ? `${codec}, ${channels(count)}` : codec);
 
 /** The output's size once made, else the estimate. */

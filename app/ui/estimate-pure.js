@@ -7,6 +7,9 @@ export function makeLatest() {
   return { next: () => ++newest, isCurrent: (number) => number === newest };
 }
 
+/** "1280 × 720", kept left to right so a right-to-left page does not show it as 720 × 1280. */
+export const pictureText = (width, height) => (width ? `⁦${width} × ${height}⁩` : '—');
+
 const AUDIO_OUTPUTS = ['aac', 'flac', 'mp3', 'ogg', 'wav'];
 const IMAGE_OUTPUTS = ['avif', 'ico', 'jpg', 'pdf', 'png', 'webp'];
 const H264_OUTPUTS = ['mkv', 'mp4'];

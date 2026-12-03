@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { makeLatest, resultOf } from '../estimate-pure.js';
+import { makeLatest, pictureText, resultOf } from '../estimate-pure.js';
 
 test('only the newest estimate is current', () => {
   const l = makeLatest();
@@ -43,3 +43,7 @@ test('an image at most 800 pixels on its long side', () => {
 });
 
 test('a video made into sound has no picture', () => assert.equal(resultOf(video, { output: 'mp3', settings: { audio_channel_count: 0 } }, null).width, null));
+
+test('a picture size reads width first in right-to-left languages too', () => assert.equal(pictureText(1280, 720), '⁦1280 × 720⁩'));
+
+test('no picture is a dash', () => assert.equal(pictureText(null, null), '—'));
