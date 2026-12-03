@@ -2,7 +2,7 @@
 
 import { element, icon, iconButton } from './dom.js';
 import { fileName } from './formats.js';
-import { formatPercent, formatSize, t } from './i18n.js';
+import { formatPercent, formatSize, list as listText, t } from './i18n.js';
 import { formatTick } from './timecode.js';
 import * as studio from './studio.js';
 import { perFrame } from './scheduler.js';
@@ -31,7 +31,7 @@ export function factsLine(file) {
   const facts = file.facts;
   if (facts?.duration) parts.push(formatTick(facts.duration));
   if (facts?.pages) parts.push(t(facts.pages === 1 ? 'PageCountOne' : 'PageCount', facts.pages));
-  return parts.join(', ');
+  return listText(parts);
 }
 
 function metaText(file) {
@@ -45,9 +45,12 @@ function metaText(file) {
     case 'done':
       return `${formatSize(job.input_size)} ${arrow()} ${formatSize(job.output_size)}`;
     default:
-      return job.state === 'cancelled' ? t('ErrorCanceled') : `${t('ConversionStateFailed')}: ${job.error}`;
+      return job.state === 'cancelled' ? t('ErrorCanceled') : `${t('ConversionStateFailed')}: ${failure(job)}`;
   }
 }
+
+/** Why `job` failed, in the user's language when the app words it. */
+const failure = (job) => (job.reason ? t(job.reason.key, ...job.reason.sizes.map(formatSize)) : job.error);
 
 function actions(file) {
   const group = groupOf(file);
@@ -68,7 +71,7 @@ function row(file) {
   const group = groupOf(file);
   const name = group === 'done' && file.job.outputs.length === 1 ? fileName(file.job.outputs[0]) : fileName(file.path);
   const meta = element('span', { className: 'item-meta', textContent: metaText(file) });
-  if (group === 'failed') meta.title = file.job.error;
+  if (group === 'failed') meta.title = failure(file.job);
   const text = element('span', { className: 'item-text' }, element('span', { className: 'item-name', textContent: name, title: file.path }), meta);
   if (group === 'converting' && file.job.state === 'running') {
     const bar = element('span', { className: 'progress' }, element('i'));

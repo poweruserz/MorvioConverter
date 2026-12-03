@@ -43,3 +43,6 @@ export function jobFile(files, job, dismissed) {
     files.find((file) => file.starting && !file.job && file.path === job.input && file.recipe?.name === job.preset)
   );
 }
+
+/** What the stage's picture shows: the made file `output` from its start, or the original `path` at `playhead` (null: no timeline). */
+export const shownPicture = (which, output, path, playhead) => (which === 'result' ? { path: output, at: 0 } : { path, at: playhead });

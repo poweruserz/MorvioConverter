@@ -2,7 +2,7 @@
 // `apply(change)`, which runs `change(recipe, defaults)` on what they edit and records the edit.
 
 import { element, icon, iconButton } from './dom.js';
-import { formatSize, t } from './i18n.js';
+import { formatSize, list, t } from './i18n.js';
 import { addable, addStep, clearStep, FIELDS, fieldsOf, isVideo, stepsOf, summary } from './steps.js';
 import { data } from './store.js';
 
@@ -15,7 +15,8 @@ export const defaultsOf = (recipe) => data.type_settings[recipe.output] ?? {};
 export const label = (key) => t(key).replace(/\s*:\s*$/, '');
 
 export function summaryText(step, recipe) {
-  const { key, values, bytes } = summary(step, recipe, defaultsOf(recipe));
+  const { key, values, bytes, list: names } = summary(step, recipe, defaultsOf(recipe));
+  if (names) return list(names);
   return t(key, ...(bytes ? values.map(formatSize) : values));
 }
 

@@ -40,7 +40,9 @@ test('a height limit reads as fit within', () =>
   assert.deepEqual(summary('resize', withSettings(mp4, { video_max_height: 1080 }), MP4), { key: 'ResizeFitHeight', values: [1080] }));
 test('the default template reads as next to the original', () => assert.deepEqual(summary('save', mp4, MP4), { key: 'SaveNextToOriginal', values: [] }));
 test('a removed sound reads as removed', () => assert.deepEqual(summary('sound', withSettings(mp4, { enable_audio: false }), MP4), { key: 'SoundRemoved', values: [] }));
-test('an mp4 names its codecs', () => assert.deepEqual(summary('format', mp4, MP4), { key: 'StepFormatCodecs', values: ['MP4', 'H.264, AAC'] }));
+// Items, not one text: each keeps its own direction in a right-to-left language.
+test('an mp4 lists its format and codecs', () => assert.deepEqual(summary('format', mp4, MP4), { list: ['MP4', 'H.264', 'AAC'] }));
+test('an mp4 without sound lists no sound codec', () => assert.deepEqual(summary('format', withSettings(mp4, { enable_audio: false }), MP4), { list: ['MP4', 'H.264'] }));
 
 // Presets arrive with every setting, the unused ones at 0 or false.
 const UNUSED = { enable_audio: false, audio_bitrate: 0, audio_channel_count: 0, video_scale: 0, image_scale: 0, image_quality: 0 };

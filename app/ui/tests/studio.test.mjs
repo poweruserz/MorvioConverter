@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { defaultRecipe, groupOf, jobFile } from '../studio-pure.js';
+import { defaultRecipe, groupOf, jobFile, shownPicture } from '../studio-pure.js';
 
 const outputOf = (name) => name.slice(3).toLowerCase();
 
@@ -31,3 +31,9 @@ test('a job finds the file that started it', () => {
 test('a job no file started gets a new row', () => assert.equal(jobFile([], job, new Set()), undefined));
 
 test('a job whose row was removed is not added back', () => assert.equal(jobFile([], job, new Set([7])), null));
+
+test('the Result button shows the made file from its start', () =>
+  assert.deepEqual(shownPicture('result', 'Tatil.mp4', 'Tatil.mov', 12.5), { path: 'Tatil.mp4', at: 0 }));
+
+test('the Original button shows the file at the playhead', () =>
+  assert.deepEqual(shownPicture('original', 'Tatil.mp4', 'Tatil.mov', 12.5), { path: 'Tatil.mov', at: 12.5 }));

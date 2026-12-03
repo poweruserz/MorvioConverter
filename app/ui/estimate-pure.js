@@ -29,6 +29,10 @@ export function latestAfter(delay) {
   };
 }
 
+// ffmpeg's codec names as people know them; others are shown in capitals.
+const CODECS = { aac: 'AAC', mp3: 'MP3', mp3float: 'MP3', opus: 'Opus', vorbis: 'Vorbis', flac: 'FLAC', alac: 'ALAC', ac3: 'AC-3', eac3: 'E-AC-3', wmav2: 'WMA' };
+export const codecName = (codec) => (codec.startsWith('pcm_') ? 'PCM' : (CODECS[codec] ?? codec.toUpperCase()));
+
 const AUDIO_OUTPUTS = ['aac', 'flac', 'mp3', 'ogg', 'wav'];
 const IMAGE_OUTPUTS = ['avif', 'ico', 'jpg', 'pdf', 'png', 'webp'];
 const H264_OUTPUTS = ['mkv', 'mp4'];
@@ -77,6 +81,8 @@ function picture({ width, height }, s, output) {
 export function resultOf(facts, recipe, trim) {
   const s = recipe.settings;
   const output = recipe.output;
+  // A custom command's arguments are anyone's guess.
+  if (s.enable_ffmpeg_custom_command) return { width: null, height: null, duration: null, sound: null };
   const result = { width: null, height: null, duration: trim ? trim.length : (facts.duration ?? null), sound: null };
   if (IMAGE_OUTPUTS.includes(output)) result.duration = null;
   if (facts.width && facts.height && !AUDIO_OUTPUTS.includes(output)) Object.assign(result, picture(facts, s, output));
@@ -87,3 +93,11 @@ export function resultOf(facts, recipe, trim) {
   }
   return result;
 }
+
+/** What a made file is, read from its `facts`, in the shape `resultOf` gives. */
+export const madeResult = (facts) => ({
+  width: facts.width ?? null,
+  height: facts.height ?? null,
+  duration: facts.duration ?? null,
+  sound: facts.audio_codec ? { codec: codecName(facts.audio_codec), channels: facts.audio_channels ?? null } : null,
+});

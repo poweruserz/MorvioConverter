@@ -23,7 +23,8 @@ export async function useLanguage(wanted) {
   const [base, own, englishBase] = await Promise.all([fetchJson(`i18n/${chosen}.json`), appStrings, fetchJson('i18n/en.json')]);
   english = { ...englishBase, ...own.en };
   strings = { ...base, ...own[chosen] };
-  locale = chosen;
+  // Latin digits in every language, as in the times, sizes and codec names typed and shown beside them.
+  locale = `${chosen}-u-nu-latn`;
   document.documentElement.lang = chosen;
   document.documentElement.dir = RIGHT_TO_LEFT.includes(chosen.split('-')[0]) ? 'rtl' : 'ltr';
   translate(document);
@@ -37,6 +38,9 @@ export function translate(root) {
   for (const element of root.querySelectorAll('[data-i18n]')) element.textContent = t(element.dataset.i18n);
   for (const element of root.querySelectorAll('[data-i18n-title]')) element.title = t(element.dataset.i18nTitle);
 }
+
+/** `items` joined by the language's comma; each is isolated, so a list of Latin names reads right to left in Arabic. */
+export const list = (items) => items.map((item) => `⁨${item}⁩`).join(t('ListSeparator'));
 
 /** The text for `key`, with `{0}`, `{1}`... replaced by `values`. */
 export function t(key, ...values) {

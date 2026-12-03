@@ -1,9 +1,8 @@
 //! Facts and previews of the files in the window. Each is made once per version of a file
-//! (its path and modified time) and kept in memory; ffmpeg work runs on a blocking thread.
-//! shortcut: the caches are never emptied; bound them when memory use shows up.
+//! (its path and modified time) and kept in memory, the most recently used few of each kind;
+//! ffmpeg work runs on a blocking thread.
 
-use std::collections::HashMap;
-use std::hash::Hash;
+use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -25,34 +24,82 @@ const WAVEFORM_PEAKS: usize = 1000;
 
 type Key = (PathBuf, Option<SystemTime>);
 
-#[derive(Default)]
+/// The newest `limit` values used, newest last.
+struct Cache<T> {
+    limit: usize,
+    entries: Mutex<VecDeque<(Key, T)>>,
+}
+
+impl<T: Clone> Cache<T> {
+    fn new(limit: usize) -> Self {
+        Self {
+            limit,
+            entries: Mutex::default(),
+        }
+    }
+
+    /// The cached value, or a new one from `make`; failures are not kept, so a retry runs again.
+    fn get_or_make(&self, key: Key, make: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+        {
+            let mut entries = crate::lock(&self.entries);
+            if let Some(index) = entries.iter().position(|(k, _)| *k == key)
+                && let Some(entry) = entries.remove(index)
+            {
+                let value = entry.1.clone();
+                entries.push_back(entry);
+                return Ok(value);
+            }
+        }
+        let value = make()?;
+        let mut entries = crate::lock(&self.entries);
+        entries.push_back((key, value.clone()));
+        if entries.len() > self.limit {
+            entries.pop_front();
+        }
+        Ok(value)
+    }
+}
+
 pub struct Previews {
-    facts: Mutex<HashMap<Key, Facts>>,
-    thumbnails: Mutex<HashMap<Key, String>>,
-    stills: Mutex<HashMap<Key, String>>,
-    filmstrips: Mutex<HashMap<Key, Vec<String>>>,
-    waveforms: Mutex<HashMap<Key, Vec<f32>>>,
-    /// The newest estimate's number and the flag that stops it when a newer one comes.
-    estimating: Mutex<(u64, Arc<AtomicBool>)>,
+    facts: Cache<Facts>,
+    /// About 10 KB each.
+    thumbnails: Cache<String>,
+    /// About 150 KB each.
+    stills: Cache<String>,
+    /// About 200 KB each.
+    filmstrips: Cache<Vec<String>>,
+    waveforms: Cache<Vec<f32>>,
+    /// The flag that stops the running estimate when a newer one comes.
+    estimating: Mutex<Arc<AtomicBool>>,
+}
+
+impl Default for Previews {
+    fn default() -> Self {
+        Self {
+            facts: Cache::new(1000),
+            thumbnails: Cache::new(1000),
+            stills: Cache::new(20),
+            filmstrips: Cache::new(20),
+            waveforms: Cache::new(100),
+            estimating: Mutex::default(),
+        }
+    }
+}
+
+impl Previews {
+    /// Stops the estimate that is running, if any, and gives the flag that stops the new one.
+    /// The order is kept here: the window numbers its requests from 1 again when it reloads.
+    fn next_estimate(&self) -> Arc<AtomicBool> {
+        let mut running = crate::lock(&self.estimating);
+        running.store(true, Ordering::Relaxed);
+        *running = Arc::new(AtomicBool::new(false));
+        Arc::clone(&running)
+    }
 }
 
 fn key(path: &Path) -> Key {
     let modified = std::fs::metadata(path).and_then(|m| m.modified()).ok();
     (path.to_path_buf(), modified)
-}
-
-/// The cached value, or a new one from `make`; failures are not kept, so a retry runs again.
-fn cached<K: Eq + Hash, T: Clone>(
-    map: &Mutex<HashMap<K, T>>,
-    key: K,
-    make: impl FnOnce() -> Result<T, String>,
-) -> Result<T, String> {
-    if let Some(value) = crate::lock(map).get(&key) {
-        return Ok(value.clone());
-    }
-    let value = make()?;
-    crate::lock(map).insert(key, value.clone());
-    Ok(value)
 }
 
 async fn blocking<T: Send + 'static>(
@@ -86,7 +133,7 @@ fn is_still(path: &Path) -> bool {
 
 fn facts_of(app: &AppHandle, path: &Path) -> Result<Facts, String> {
     let previews = app.state::<Previews>();
-    cached(&previews.facts, key(path), || {
+    previews.facts.get_or_make(key(path), || {
         media::facts(&ffmpeg_exe(), path).map_err(|e| e.to_string())
     })
 }
@@ -127,9 +174,9 @@ pub async fn facts(app: AppHandle, path: PathBuf) -> Result<Facts, String> {
 pub async fn thumbnail(app: AppHandle, path: PathBuf) -> Result<String, String> {
     blocking(move || {
         let previews = app.state::<Previews>();
-        cached(&previews.thumbnails, key(&path), || {
-            picture(&app, &path, None, SMALL)
-        })
+        previews
+            .thumbnails
+            .get_or_make(key(&path), || picture(&app, &path, None, SMALL))
     })
     .await
 }
@@ -142,9 +189,9 @@ pub async fn preview(app: AppHandle, path: PathBuf, at: Option<f64>) -> Result<S
             return picture(&app, &path, at, LARGE);
         }
         let previews = app.state::<Previews>();
-        cached(&previews.stills, key(&path), || {
-            picture(&app, &path, None, LARGE)
-        })
+        previews
+            .stills
+            .get_or_make(key(&path), || picture(&app, &path, None, LARGE))
     })
     .await
 }
@@ -154,7 +201,7 @@ pub async fn preview(app: AppHandle, path: PathBuf, at: Option<f64>) -> Result<S
 pub async fn filmstrip(app: AppHandle, path: PathBuf) -> Result<Vec<String>, String> {
     blocking(move || {
         let previews = app.state::<Previews>();
-        cached(&previews.filmstrips, key(&path), || {
+        previews.filmstrips.get_or_make(key(&path), || {
             let facts = facts_of(&app, &path)?;
             let (Some(_), Some(duration)) = (facts.video_codec, facts.duration) else {
                 return Ok(Vec::new());
@@ -172,7 +219,7 @@ pub async fn filmstrip(app: AppHandle, path: PathBuf) -> Result<Vec<String>, Str
 pub async fn waveform(app: AppHandle, path: PathBuf) -> Result<Vec<f32>, String> {
     blocking(move || {
         let previews = app.state::<Previews>();
-        cached(&previews.waveforms, key(&path), || {
+        previews.waveforms.get_or_make(key(&path), || {
             if facts_of(&app, &path)?.audio_codec.is_none() {
                 return Ok(Vec::new());
             }
@@ -200,25 +247,15 @@ impl From<String> for Refusal {
 }
 
 /// The likely size of converting `path` with `preset` and `trim`, or none when there is no good
-/// guess. Each call stops the estimate of any call with a lower `generation`, which then gives none.
+/// guess. Each call stops the estimate of the call before, which then gives none.
 #[tauri::command]
 pub async fn estimate(
     app: AppHandle,
     path: PathBuf,
     preset: Preset,
     trim: Option<Trim>,
-    generation: u64,
 ) -> Result<Option<u64>, Refusal> {
-    let cancel = {
-        let previews = app.state::<Previews>();
-        let mut newest = crate::lock(&previews.estimating);
-        if generation < newest.0 {
-            return Ok(None);
-        }
-        newest.1.store(true, Ordering::Relaxed);
-        *newest = (generation, Arc::new(AtomicBool::new(false)));
-        Arc::clone(&newest.1)
-    };
+    let cancel = app.state::<Previews>().next_estimate();
     tauri::async_runtime::spawn_blocking(move || {
         let facts = facts_of(&app, &path)?;
         match size::estimate(&ffmpeg_exe(), &preset, &path, &facts, trim, &cancel) {
@@ -233,4 +270,48 @@ pub async fn estimate(
     })
     .await
     .map_err(|e| Refusal::from(e.to_string()))?
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+
+    use super::*;
+
+    fn key_of(name: &str) -> Key {
+        (PathBuf::from(name), None)
+    }
+
+    #[test]
+    fn the_least_recently_used_goes_past_the_limit() {
+        let cache = Cache::new(2);
+        let made = Cell::new(0);
+        let get = |name: &str| {
+            cache
+                .get_or_make(key_of(name), || {
+                    made.set(made.get() + 1);
+                    Ok(name.to_owned())
+                })
+                .unwrap()
+        };
+        get("a.mp4");
+        get("b.mp4");
+        get("a.mp4");
+        get("c.mp4");
+        assert_eq!(made.get(), 3);
+        get("a.mp4");
+        assert_eq!(made.get(), 3, "a was used last, so b went");
+        get("b.mp4");
+        assert_eq!(made.get(), 4);
+    }
+
+    /// The window numbers its requests from 1 again when it reloads; the order is kept here.
+    #[test]
+    fn each_estimate_stops_the_one_before() {
+        let previews = Previews::default();
+        let first = previews.next_estimate();
+        let second = previews.next_estimate();
+        assert!(first.load(Ordering::Relaxed));
+        assert!(!second.load(Ordering::Relaxed));
+    }
 }

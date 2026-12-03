@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { latestAfter, makeLatest, pictureText, resultOf } from '../estimate-pure.js';
+import { latestAfter, madeResult, makeLatest, pictureText, resultOf } from '../estimate-pure.js';
 
 test('only the newest estimate is current', () => {
   const l = makeLatest();
@@ -59,3 +59,17 @@ test('an answer is dropped once a newer request is made, even before that one is
   await new Promise((resolve) => setTimeout(resolve, 20));
   assert.deepEqual(shown, ['new']);
 });
+
+test('a custom command makes what nobody can tell', () =>
+  assert.deepEqual(resultOf(video, mp4({ enable_ffmpeg_custom_command: true }), null), { width: null, height: null, duration: null, sound: null }));
+
+test('a made file is what it is, not what the recipe predicts', () =>
+  assert.deepEqual(madeResult({ width: 640, height: 360, duration: 4.97, audio_codec: 'aac', audio_channels: 2 }), {
+    width: 640,
+    height: 360,
+    duration: 4.97,
+    sound: { codec: 'AAC', channels: 2 },
+  }));
+
+test('a made image has no length and no sound', () =>
+  assert.deepEqual(madeResult({ width: 800, height: 600 }), { width: 800, height: 600, duration: null, sound: null }));

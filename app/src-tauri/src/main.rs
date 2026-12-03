@@ -68,6 +68,25 @@ struct JobView {
     step: &'static str,
     progress: f32,
     error: String,
+    /// The error in the window's words, when it has them.
+    reason: Option<Reason>,
+}
+
+/// A failure the window words in the user's language: a strings.json key and the sizes, in bytes,
+/// that go in it.
+#[derive(Clone, Serialize)]
+struct Reason {
+    key: &'static str,
+    sizes: Vec<u64>,
+}
+
+fn reason(error: &Error) -> Option<Reason> {
+    let (key, sizes) = match *error {
+        Error::FitImpossible { needed_bytes } => ("FitImpossible", vec![needed_bytes]),
+        Error::FitTooLarge { actual, target } => ("FitTooLarge", vec![actual, target]),
+        _ => return None,
+    };
+    Some(Reason { key, sizes })
 }
 
 struct Job {
@@ -358,6 +377,7 @@ fn add_job(
         step: "",
         progress: 0.0,
         error: String::new(),
+        reason: None,
     };
     if let Err(name) = &preset {
         view.state = "failed";
@@ -415,6 +435,7 @@ fn on_event(app: AppHandle, jobs: Arc<Mutex<Vec<Job>>>) -> impl Fn(u64, Event<'_
                         "failed"
                     };
                     view.error = error.to_string();
+                    view.reason = reason(error);
                 }
             }
             view.clone()
@@ -549,7 +570,7 @@ fn main() -> tauri::Result<()> {
         .setup(move |app| {
             let handle = app.handle().clone();
             app.manage(history::History::load(
-                settings_path().map(|path| path.with_file_name("history.json")),
+                settings_path().map(|path| path.with_file_name("history.jsonl")),
             ));
             let jobs = Arc::new(Mutex::new(Vec::new()));
             let workers = match settings.max_simultaneous {
@@ -590,6 +611,28 @@ fn main() -> tauri::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_fit_failure_is_worded_by_the_window() {
+        let refusal = reason(&Error::FitImpossible {
+            needed_bytes: 7_000_000,
+        })
+        .unwrap();
+        assert_eq!(
+            (refusal.key, refusal.sizes),
+            ("FitImpossible", vec![7_000_000])
+        );
+        let over = reason(&Error::FitTooLarge {
+            actual: 26_000_000,
+            target: 25_000_000,
+        })
+        .unwrap();
+        assert_eq!(
+            (over.key, over.sizes),
+            ("FitTooLarge", vec![26_000_000, 25_000_000])
+        );
+        assert!(reason(&Error::Cancelled).is_none());
+    }
 
     #[test]
     fn missing_settings_take_their_defaults() {

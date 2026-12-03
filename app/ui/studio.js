@@ -4,7 +4,7 @@
 import { extensionOf, kindOf } from './formats.js';
 import { t } from './i18n.js';
 import { events as store, savedPresets } from './store.js';
-import { latestAfter } from './estimate-pure.js';
+import { latestAfter, madeResult } from './estimate-pure.js';
 import { limit } from './scheduler.js';
 import { defaultRecipe, groupOf, jobFile } from './studio-pure.js';
 import { clampTrim } from './timecode.js';
@@ -16,8 +16,9 @@ const { getCurrentWebview } = window.__TAURI__.webview;
 
 /**
  * Every file in the queue: `{id, path, size, ext, kind, names, recipeName, recipe, edited, trim,
- * facts, thumb, job}`. `names` are the recipes that accept it; `recipe` is this file's own copy of
- * the chosen one, edits included; `job` is null until it is converted.
+ * facts, thumb, job, made}`. `names` are the recipes that accept it; `recipe` is this file's own copy
+ * of the chosen one, edits included; `job` is null until it is converted; `made` is what the made
+ * file turned out to be, as `resultOf` gives it: null until asked, false while it is read.
  */
 export const files = [];
 /** Ids of the selected files. */
@@ -26,7 +27,8 @@ export const selection = new Set();
  * `files` when files come or go, `select` when the selection changes, `file` (detail: id) when one
  * changes, `preview` (detail: id) when its facts or thumbnail arrive, `trim` (detail: id) when its
  * trim changes, `estimate` (detail: id) when its estimated size arrives or is dropped, `moved`
- * (detail: id) when a conversion adds a file or moves it to another group.
+ * (detail: id) when a conversion adds a file or moves it to another group, `made` (detail: id)
+ * when what its conversion made has been read.
  */
 export const events = new EventTarget();
 
@@ -67,7 +69,7 @@ export const waiting = () => files.filter((file) => !file.job && !file.starting 
 
 function newFile(path, size, names, recipeName) {
   const ext = extensionOf(path);
-  return { id: nextId++, path, size, ext, kind: kindOf(ext), names, recipeName, recipe: copyOf(recipeName), edited: false, trim: null, facts: null, thumb: null, job: null };
+  return { id: nextId++, path, size, ext, kind: kindOf(ext), names, recipeName, recipe: copyOf(recipeName), edited: false, trim: null, facts: null, thumb: null, job: null, made: null };
 }
 
 /** Adds files and folders (opened recursively); a file already waiting is not added twice. */
@@ -162,9 +164,26 @@ export async function convertAll() {
   if (!ready.length) return;
   for (const file of ready) file.starting = true;
   emit('files');
-  await invoke('convert', { files: ready.map((file) => ({ path: file.path, preset: file.recipe, trim: canTrim(file) ? file.trim : null })) });
-  // Events may have arrived before the answer, or not yet: the list settles which file is which.
-  for (const job of await invoke('jobs')) onJob(job);
+  try {
+    await invoke('convert', { files: ready.map((file) => ({ path: file.path, preset: file.recipe, trim: canTrim(file) ? file.trim : null })) });
+    // Events may have arrived before the answer, or not yet: the list settles which file is which.
+    for (const job of await invoke('jobs')) onJob(job);
+  } finally {
+    // A refused request started nothing: its files wait again.
+    const stuck = ready.filter((file) => file.starting);
+    for (const file of stuck) file.starting = false;
+    if (stuck.length) emit('files');
+  }
+}
+
+/** Reads what a finished conversion made, when it made one file. */
+function readMade(file) {
+  if (file.made !== null || file.job.outputs.length !== 1) return;
+  file.made = false;
+  invoke('facts', { path: file.job.outputs[0] }).then((facts) => {
+    file.made = madeResult(facts);
+    emit('made', file.id);
+  }, () => {});
 }
 
 export const cancel = (file) => invoke('cancel', { id: file.job.id });
@@ -189,6 +208,7 @@ function onJob(job) {
   const moved = groupOf(file) !== groupOf({ job });
   file.starting = false;
   file.job = job;
+  if (job.state === 'done') readMade(file);
   // Not `files`: a batch of hundreds would redraw every column for each file.
   emit(isNew || moved ? 'moved' : 'file', file.id);
   if (isNew && !selection.size) select(file.id);
@@ -217,8 +237,8 @@ function estimateLater() {
   file.estimate = null;
   emit('estimate', file.id);
   estimateSoon(
-    (generation) =>
-      invoke('estimate', { path: file.path, preset: file.recipe, trim: canTrim(file) ? file.trim : null, generation }).then(
+    () =>
+      invoke('estimate', { path: file.path, preset: file.recipe, trim: canTrim(file) ? file.trim : null }).then(
         (bytes) => ({ bytes }),
         (refusal) => (refusal?.needed_bytes ? { needed: refusal.needed_bytes } : { bytes: null }),
       ),

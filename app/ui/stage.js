@@ -2,10 +2,11 @@
 // its facts beside what the recipe makes of them. Previews of the selected file only.
 
 import { element, icon } from './dom.js';
-import { pictureText, resultOf } from './estimate-pure.js';
+import { codecName, pictureText, resultOf } from './estimate-pure.js';
 import { extensionOf, fileName, kindOf } from './formats.js';
-import { currentLocale, formatSize, t } from './i18n.js';
+import { currentLocale, formatSize, list, t } from './i18n.js';
 import * as studio from './studio.js';
+import { shownPicture } from './studio-pure.js';
 import { formatTick, formatTime, tickStep } from './timecode.js';
 
 const { invoke } = window.__TAURI__.core;
@@ -28,17 +29,13 @@ const duration = () => view.file.facts?.duration ?? 0;
 const timed = (file) => Boolean(file.facts?.duration && (file.facts.video_codec || file.facts.audio_codec));
 const time = (seconds) => formatTime(seconds, currentLocale());
 
-// ffmpeg's codec names as people know them; others are shown in capitals.
-const CODECS = { aac: 'AAC', mp3: 'MP3', mp3float: 'MP3', opus: 'Opus', vorbis: 'Vorbis', flac: 'FLAC', alac: 'ALAC', ac3: 'AC-3', eac3: 'E-AC-3', wmav2: 'WMA' };
-const codecName = (codec) => (codec.startsWith('pcm_') ? 'PCM' : (CODECS[codec] ?? codec.toUpperCase()));
-
 function channels(count) {
   if (count === 1) return t('MonoOption');
   if (count === 2) return t('StereoOption');
   return t('FactChannels', count);
 }
 
-const soundText = (codec, count) => (count ? `${codec}, ${channels(count)}` : codec);
+const soundText = (codec, count) => (count ? list([codec, channels(count)]) : codec);
 
 /** The output's size once made, else the estimate. */
 function resultSize(file) {
@@ -46,10 +43,10 @@ function resultSize(file) {
   return file.estimate?.bytes ? `≈ ${formatSize(file.estimate.bytes)}` : '—';
 }
 
-/** The rows of the comparison: what is known about the file and what the recipe makes of it. */
+/** The rows of the comparison: what is known about the file and what the recipe makes, or made, of it. */
 function factRows(file) {
   const facts = file.facts ?? {};
-  const result = file.recipe ? resultOf(facts, file.recipe, studio.canTrim(file) ? file.trim : null) : null;
+  const result = file.made || (file.recipe ? resultOf(facts, file.recipe, studio.canTrim(file) ? file.trim : null) : null);
   const rows = [];
   if (facts.width) rows.push(['FactPicture', pictureText(facts.width, facts.height), result && pictureText(result.width, result.height)]);
   if (facts.duration) rows.push(['FactDuration', formatTick(facts.duration), result && (result.duration ? formatTick(result.duration) : '—')]);
@@ -58,7 +55,7 @@ function factRows(file) {
     const sound = result?.sound;
     rows.push(['FactSound', soundText(codecName(facts.audio_codec), facts.audio_channels), result && (sound ? soundText(sound.codec, sound.channels) : '—')]);
   }
-  return [...rows.map(([key, value, made]) => [key, value, made ?? value, made !== null && made !== value]), ['FactSize', formatSize(file.size), resultSize(file), false]];
+  return [...rows.map(([key, value, made]) => [key, value, made ?? value, made !== null && made !== value && made !== '—']), ['FactSize', formatSize(file.size), resultSize(file), false]];
 }
 
 function compare(file) {
@@ -95,8 +92,7 @@ function pictureToggle(output) {
     view.showing = which;
     for (const button of buttons) button.ariaPressed = String(button.dataset.which === which);
     const current = view;
-    const path = which === 'result' ? output : current.file.path;
-    const at = which === 'result' ? 0 : current.parts.timeline ? current.at : null;
+    const { path, at } = shownPicture(which, output, current.file.path, current.parts.timeline ? current.at : null);
     const picture = await invoke('preview', { path, at }).catch(() => '');
     if (picture && view === current && current.showing === which) current.parts.picture.src = picture;
   };
@@ -390,6 +386,8 @@ studio.events.addEventListener('estimate', (event) => {
 });
 // An edited recipe changes the Result; progress of a conversion changes nothing here.
 studio.events.addEventListener('file', (event) => view?.file.id === event.detail && !view.file.job && updateCompare());
+// What the made file turned out to be replaces the prediction.
+studio.events.addEventListener('made', (event) => view?.file.id === event.detail && updateCompare());
 // Starting locks the trim; finishing brings the made size and the Result picture.
 studio.events.addEventListener('moved', (event) => view?.file.id === event.detail && render());
 studio.events.addEventListener('preview', (event) => {

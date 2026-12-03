@@ -2,7 +2,7 @@
 
 import { element, iconButton } from './dom.js';
 import { extensionOf, fileName, kindOf } from './formats.js';
-import { currentLocale, formatSize, t } from './i18n.js';
+import { currentLocale, formatSize, list, t } from './i18n.js';
 import { limit } from './scheduler.js';
 import { daysAgo } from './timecode.js';
 
@@ -46,7 +46,7 @@ function row(entry) {
     'span',
     { className: 'item-text' },
     element('span', { className: 'item-name', textContent: fileName(output), title: output }),
-    element('span', { className: 'item-meta', textContent: `${fileName(entry.input)}, ${entry.recipe}` }),
+    element('span', { className: 'item-meta', textContent: list([fileName(entry.input), entry.recipe]) }),
   );
   const actions = [];
   if (!entry.missing) {

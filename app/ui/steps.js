@@ -97,7 +97,7 @@ export const scaleKey = (defaults) => (has(defaults, 'video_scale') ? 'video_sca
 /** The rotation setting `defaults` use: video or image. */
 export const rotationKey = (defaults) => (has(defaults, 'video_rotation') ? 'video_rotation' : 'image_rotation');
 
-/** What `step` does to `preset`, as a text key and its values; `bytes` marks a size to format. */
+/** What `step` does to `preset`: a text key and its values (`bytes` marks a size to format), or a `list` of names. */
 export function summary(step, preset, defaults) {
   const s = preset.settings;
   const output = preset.output.toUpperCase();
@@ -126,7 +126,7 @@ function formatSummary(preset, output, defaults) {
   const s = preset.settings;
   if (CODECS[preset.output]) {
     const [video, audio] = CODECS[preset.output];
-    return { key: 'StepFormatCodecs', values: [output, s.enable_audio ? `${video}, ${audio}` : video] };
+    return { list: s.enable_audio ? [output, video, audio] : [output, video] };
   }
   if (LOSSLESS.includes(preset.output)) return { key: 'StepFormatLossless', values: [output] };
   if (has(defaults, 'audio_bitrate')) return { key: 'StepFormatBitrate', values: [output, s.audio_bitrate] };
