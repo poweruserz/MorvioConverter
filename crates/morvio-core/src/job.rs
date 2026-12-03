@@ -11,8 +11,9 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use image::DynamicImage;
 
 use crate::ffmpeg::{self, Extra, HwAccel, Pass, Trim};
+use crate::fit::{self, Fit};
 use crate::preset::{PostAction, Preset, Settings};
-use crate::{Error, OutputType, images, output_path};
+use crate::{Error, OutputType, images, media, output_path};
 
 /// ffmpeg stderr lines kept for the error message.
 const STDERR_TAIL: usize = 15;
@@ -190,13 +191,76 @@ impl Job<'_> {
         }
     }
 
+    /// Runs the ffmpeg passes; with a target size, checks the result and, when it is over, encodes
+    /// once more at a bitrate lowered by the share it went over.
     fn run_ffmpeg(
         &self,
         input: &Path,
         output: &Path,
         mut on_progress: impl FnMut(&'static str, f32),
     ) -> Result<(), Error> {
-        let extra = Extra { trim: self.trim };
+        let Some(fit) = self.fit_for(input)? else {
+            return self.encode(input, output, None, &mut on_progress);
+        };
+        let target = self.preset.settings.target_size;
+        self.encode(input, output, Some(fit), &mut on_progress)?;
+        let actual = fs::metadata(output)?.len();
+        if actual <= target {
+            return Ok(());
+        }
+        let lower =
+            |kbps: u32| (f64::from(kbps) * target as f64 / actual as f64 * fit::SAFETY) as u32;
+        let retry = if fit.video_kbps > 0 {
+            Fit {
+                video_kbps: lower(fit.video_kbps),
+                ..fit
+            }
+        } else {
+            Fit {
+                audio_kbps: lower(fit.audio_kbps),
+                ..fit
+            }
+        };
+        fs::remove_file(output)?;
+        self.encode(input, output, Some(retry), &mut on_progress)?;
+        let actual = fs::metadata(output)?.len();
+        if actual > target {
+            return Err(Error::FitTooLarge { actual, target });
+        }
+        Ok(())
+    }
+
+    /// The bitrates that fit the recipe's target size, or None when it has none or the format
+    /// has no bitrate to fit.
+    fn fit_for(&self, input: &Path) -> Result<Option<Fit>, Error> {
+        let s = &self.preset.settings;
+        let output = self.preset.output;
+        if s.target_size == 0 || s.enable_ffmpeg_custom_command || !fit::offered(output) {
+            return Ok(None);
+        }
+        let facts = media::facts(self.ffmpeg, input)?;
+        let duration = facts.duration.unwrap_or(0.0);
+        let length = self
+            .trim
+            .map_or(duration, |t| t.length.min(duration - t.start));
+        let video_output = matches!(output, OutputType::Mp4 | OutputType::Mkv | OutputType::Webm);
+        let has_video = video_output && facts.video_codec.is_some();
+        let sound = facts.audio_codec.is_some() && (!video_output || s.enable_audio);
+        let audio_kbps = sound.then(|| u32::try_from(s.audio_bitrate).unwrap_or(0));
+        fit::bitrates(s.target_size, length, has_video, audio_kbps).map(Some)
+    }
+
+    fn encode(
+        &self,
+        input: &Path,
+        output: &Path,
+        fit: Option<Fit>,
+        on_progress: &mut impl FnMut(&'static str, f32),
+    ) -> Result<(), Error> {
+        let extra = Extra {
+            trim: self.trim,
+            fit,
+        };
         let passes = ffmpeg::passes(self.preset, input, output, self.work_dir, self.hw, extra)?;
         // A trimmed run writes the trim's length, not the input's duration.
         let length_us = self.trim.map(|t| (t.length * 1e6) as u64);

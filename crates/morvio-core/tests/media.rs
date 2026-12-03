@@ -5,7 +5,9 @@ use std::process::Command;
 use std::time::Instant;
 
 use morvio_core::ffmpeg::{Extra, HwAccel};
-use morvio_core::{OutputType, ffmpeg, media, preset};
+use std::sync::atomic::AtomicBool;
+
+use morvio_core::{OutputType, ffmpeg, job, media, preset};
 
 /// A fresh folder for one test, removed when dropped.
 struct Folder(PathBuf);
@@ -212,4 +214,52 @@ fn max_height_keeps_an_odd_height_even() {
     );
     let facts = media::facts(&ffmpeg_exe(), &mp4_within(&folder, &video, 1080)).unwrap();
     assert_eq!(facts.height, Some(360));
+}
+
+#[test]
+fn a_fitted_video_is_under_the_target() {
+    let folder = Folder::new("fit");
+    let video = folder.0.join("Tatil 2026.mov");
+    make(
+        &video,
+        &[
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=s=640x360:r=25:d=20",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=d=20",
+            "-c:v",
+            "mpeg4",
+            "-q:v",
+            "2",
+        ],
+    );
+    let mut mp4 = preset::defaults()
+        .unwrap()
+        .into_iter()
+        .find(|p| p.output == OutputType::Mp4)
+        .unwrap();
+    mp4.settings.target_size = 1_000_000;
+    let outputs = job::prepare(&mp4, &video).unwrap();
+    let cancel = AtomicBool::new(false);
+    job::convert(
+        &ffmpeg_exe(),
+        &mp4,
+        &video,
+        &outputs,
+        HwAccel::Off,
+        None,
+        &cancel,
+        |_, _| {},
+    )
+    .unwrap();
+    let size = std::fs::metadata(&outputs[0]).unwrap().len();
+    assert!(size <= 1_000_000, "{size}");
+    assert!(
+        size > 500_000,
+        "a fit should use most of the target: {size}"
+    );
 }

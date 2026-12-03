@@ -7,11 +7,14 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use crate::fit::{self, Fit};
 use crate::preset::{EncodingMode, Preset, Settings, VideoEncodingSpeed};
 use crate::{Error, OutputType};
 
 const MP3_METADATA_ARGS: &str = "-id3v2_version 3 -write_id3v1 1";
 const AAC_METADATA_ARGS: &str = "-write_apetag 1";
+/// Where a measuring pass writes its output: nowhere.
+pub(crate) const NULL_DEVICE: &str = if cfg!(windows) { "NUL" } else { "/dev/null" };
 
 /// GPU encoder for H.264 (mp4, mkv). Other outputs ignore it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
@@ -43,6 +46,8 @@ pub struct Trim {
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Extra {
     pub trim: Option<Trim>,
+    /// Bitrates that fit a target size; formats [`fit::offered`] leaves out ignore them.
+    pub fit: Option<Fit>,
 }
 
 /// A command for ffmpeg that opens no console window: the app is a window, ffmpeg a console program.
@@ -106,6 +111,11 @@ pub fn passes(
     }
 
     let cut = cut_args(extra.trim)?;
+    if let Some(fit) = extra.fit
+        && fit::offered(preset.output)
+    {
+        return fit_passes(preset, &input, &output, temp_dir, &cut, fit);
+    }
     let conversion = |pre_input: &str, encoder_args: &str| Pass {
         name: "Conversion",
         args: command(pre_input, &input, &cut, encoder_args, &output),
@@ -301,6 +311,88 @@ fn gif_passes(
         file_to_delete: None,
     };
     Ok(vec![index_colors, gif])
+}
+
+/// Fit to size: sound at a fixed bitrate in one pass; video in two passes at the fitted bitrate, the
+/// first only measuring. The GPU setting is ignored: x264 and VP9 make the two-pass files.
+fn fit_passes(
+    preset: &Preset,
+    input: &str,
+    output: &str,
+    temp_dir: &Path,
+    cut: &Cut,
+    fit: Fit,
+) -> Result<Vec<Pass>, Error> {
+    let s = &preset.settings;
+    let channels = channel_args(s);
+    let audio_kbps = fit.audio_kbps;
+    let one_pass = |encoder_args: String| {
+        vec![Pass {
+            name: "Conversion",
+            args: command("", input, cut, &encoder_args, output),
+            file_to_delete: None,
+        }]
+    };
+    let (video_codec, audio_codec) = match preset.output {
+        OutputType::Mp3 => {
+            return Ok(one_pass(format!(
+                "-codec:a libmp3lame -b:a {audio_kbps}k {channels} {MP3_METADATA_ARGS}"
+            )));
+        }
+        OutputType::Aac => {
+            return Ok(one_pass(format!(
+                "-c:a aac -b:a {audio_kbps}k {channels} {AAC_METADATA_ARGS}"
+            )));
+        }
+        OutputType::Ogg => {
+            return Ok(one_pass(format!(
+                "-vn -codec:a libvorbis -b:a {audio_kbps}k {channels}"
+            )));
+        }
+        OutputType::Webm => ("libvpx-vp9", "libvorbis"),
+        _ => ("libx264", "aac"),
+    };
+    let audio = if audio_kbps > 0 {
+        format!("-c:a {audio_codec} -b:a {audio_kbps}k {channels}")
+    } else {
+        "-an".to_owned()
+    };
+    if fit.video_kbps == 0 {
+        // Sound alone in a video format.
+        return Ok(one_pass(format!("-vn {audio}")));
+    }
+    let speed = match preset.output {
+        OutputType::Webm => String::new(),
+        _ => format!("-preset {}", x264_preset(s.video_encoding_speed)),
+    };
+    let video = format!("-c:v {video_codec} {speed} -b:v {}k", fit.video_kbps);
+    let vf = encapsulate("-vf", &transform_args(preset.output, s, HwAccel::Off));
+    let log = path_arg(&temp_dir.join("fit"))?;
+    let pass = |number: &str, overwrite: &str, rest: &str, target: &str| {
+        let mut args = split_args(&format!("{overwrite} -progress pipe:1"));
+        args.extend(cut.before_input.iter().cloned());
+        args.extend(["-i".to_owned(), input.to_owned()]);
+        args.extend(cut.after_inputs.iter().cloned());
+        args.extend(split_args(&video));
+        args.extend(["-pass", number, "-passlogfile"].map(str::to_owned));
+        args.push(log.clone());
+        args.extend(split_args(rest));
+        args.push(target.to_owned());
+        args
+    };
+    Ok(vec![
+        Pass {
+            name: "Measuring",
+            // `-y`: the null device always exists.
+            args: pass("1", "-y", &format!("-an {vf} -f null"), NULL_DEVICE),
+            file_to_delete: None,
+        },
+        Pass {
+            name: "Conversion",
+            args: pass("2", "-n", &format!("{audio} {vf}"), output),
+            file_to_delete: None,
+        },
+    ])
 }
 
 /// The arguments of a trim: `-ss START` seeks before the input is read, and `-t LENGTH` after the
@@ -618,6 +710,7 @@ mod tests {
     fn trimmed(output: OutputType, start: f64, length: f64) -> Result<Vec<Pass>, Error> {
         let extra = Extra {
             trim: Some(Trim { start, length }),
+            ..Extra::default()
         };
         let input = Path::new("/videos/Tatil.mov");
         let output_path = Path::new("/videos/Tatil.out");
@@ -676,6 +769,100 @@ mod tests {
             trimmed(OutputType::Mp3, -1.0, 4.0),
             Err(Error::InvalidSetting { .. })
         ));
+    }
+
+    fn fitted(output: OutputType, hw: HwAccel, audio_kbps: u32) -> Vec<Pass> {
+        let extra = Extra {
+            fit: Some(Fit {
+                video_kbps: 851,
+                audio_kbps,
+            }),
+            ..Extra::default()
+        };
+        let input = Path::new("/videos/Tatil.mov");
+        passes(
+            &preset(output),
+            input,
+            Path::new("/videos/Tatil.mp4"),
+            Path::new("/tmp/job"),
+            hw,
+            extra,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn fit_mp4_makes_two_x264_passes() {
+        let passes = fitted(OutputType::Mp4, HwAccel::Off, 128);
+        assert_eq!(passes.len(), 2);
+        let first = &passes[0].args;
+        assert!(first.windows(2).any(|w| w == ["-pass", "1"]), "{first:?}");
+        assert!(first.iter().any(|a| a == "-an"), "{first:?}");
+        assert!(first.windows(2).any(|w| w == ["-f", "null"]), "{first:?}");
+        assert_eq!(first.last().unwrap(), NULL_DEVICE);
+        let second = &passes[1].args;
+        for pair in [
+            ["-pass", "2"],
+            ["-b:v", "851k"],
+            ["-c:a", "aac"],
+            ["-b:a", "128k"],
+        ] {
+            assert!(
+                second.windows(2).any(|w| w == pair),
+                "{pair:?} in {second:?}"
+            );
+        }
+        assert_eq!(second.last().unwrap(), "/videos/Tatil.mp4");
+    }
+
+    #[test]
+    fn fit_ignores_the_gpu_setting() {
+        for pass in fitted(OutputType::Mp4, HwAccel::Cuda, 128) {
+            assert!(
+                pass.args.windows(2).any(|w| w == ["-c:v", "libx264"]),
+                "{:?}",
+                pass.args
+            );
+            assert!(
+                !pass.args.iter().any(|a| a.contains("cuda")),
+                "{:?}",
+                pass.args
+            );
+        }
+    }
+
+    #[test]
+    fn fit_without_sound_drops_the_audio_track() {
+        let second = &fitted(OutputType::Mp4, HwAccel::Off, 0)[1].args;
+        assert!(second.iter().any(|a| a == "-an"), "{second:?}");
+    }
+
+    #[test]
+    fn fit_keeps_both_passes_logs_in_the_job_folder() {
+        for pass in fitted(OutputType::Webm, HwAccel::Off, 96) {
+            let log = pass.args.iter().position(|a| a == "-passlogfile").unwrap();
+            assert!(
+                pass.args[log + 1].starts_with("/tmp/job"),
+                "{:?}",
+                pass.args
+            );
+        }
+    }
+
+    #[test]
+    fn fit_audio_uses_a_fixed_bitrate() {
+        let passes = fitted(OutputType::Mp3, HwAccel::Off, 129);
+        assert_eq!(passes.len(), 1);
+        assert!(
+            passes[0].args.windows(2).any(|w| w == ["-b:a", "129k"]),
+            "{:?}",
+            passes[0].args
+        );
+        assert!(
+            !passes[0].args.iter().any(|a| a == "-q:a"),
+            "{:?}",
+            passes[0].args
+        );
     }
 
     #[test]

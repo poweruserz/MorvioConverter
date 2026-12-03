@@ -6,6 +6,7 @@
 
 mod error;
 pub mod ffmpeg;
+pub mod fit;
 pub mod images;
 pub mod import;
 pub mod job;

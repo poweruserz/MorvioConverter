@@ -49,6 +49,10 @@ pub enum Error {
     #[error("ffmpeg failed ({status}):\n{stderr}")]
     Ffmpeg { status: ExitStatus, stderr: String },
 
+    #[error("the target size is too small for this length: it needs at least {needed_bytes} bytes")]
+    FitImpossible { needed_bytes: u64 },
+    #[error("the result is {actual} bytes, over the target of {target} bytes")]
+    FitTooLarge { actual: u64, target: u64 },
     #[error("cannot read the file: {0}")]
     Probe(String),
 
