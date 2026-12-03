@@ -7,7 +7,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::preset::{EncodingMode, Preset, Settings, VideoEncodingSpeed};
-use crate::{Error, OutputType, output_path};
+use crate::{Error, OutputType};
 
 const MP3_METADATA_ARGS: &str = "-id3v2_version 3 -write_id3v1 1";
 const AAC_METADATA_ARGS: &str = "-write_apetag 1";
@@ -31,7 +31,7 @@ pub struct Pass {
 }
 
 /// The ffmpeg passes that convert `input` into `output` with `preset`.
-/// `temp_dir` holds intermediate files (the gif palette).
+/// `temp_dir` holds intermediate files (the gif palette); it must be private to this job.
 pub fn passes(
     preset: &Preset,
     input: &Path,
@@ -203,7 +203,7 @@ fn gif_passes(
         .file_name()
         .and_then(|n| n.to_str())
         .unwrap_or_default();
-    let palette = output_path::reserve_unique(temp_dir.join(format!("{file_name} - palette.png")));
+    let palette = temp_dir.join(format!("{file_name} - palette.png"));
     let palette_arg = path_arg(&palette)?;
 
     let mut transform = transform_args(preset.output, s, HwAccel::Off);

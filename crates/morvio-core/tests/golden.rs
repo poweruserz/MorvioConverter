@@ -4,7 +4,7 @@
 use std::path::{MAIN_SEPARATOR_STR, Path};
 
 use morvio_core::ffmpeg::{self, HwAccel, split_args};
-use morvio_core::{output_path, preset};
+use morvio_core::preset;
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -60,10 +60,6 @@ fn ffmpeg_arguments_match_the_csharp_app_for_every_default_preset() {
                 .unwrap()
                 .iter()
                 .map(|pass| {
-                    // Free the gif palette name, as a finished job does.
-                    if let Some(file) = &pass.file_to_delete {
-                        output_path::release(file);
-                    }
                     let file = pass
                         .file_to_delete
                         .as_deref()

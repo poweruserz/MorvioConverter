@@ -67,7 +67,7 @@ fn run_passes(
     output: &Path,
     hw: HwAccel,
     cancel: &AtomicBool,
-    mut on_progress: impl FnMut(&'static str, f32),
+    on_progress: impl FnMut(&'static str, f32),
 ) -> Result<(), Error> {
     if output.exists() {
         // Never delete a file this job did not write.
@@ -77,7 +77,34 @@ fn run_passes(
         )));
     }
 
-    let passes = ffmpeg::passes(preset, input, output, &std::env::temp_dir(), hw)?;
+    // Intermediate files go in a folder of this job's own, never at a guessable name in a shared temp folder.
+    let work_dir = private_temp_dir()?;
+    let result = run_passes_in(
+        ffmpeg_exe,
+        preset,
+        input,
+        output,
+        &work_dir,
+        hw,
+        cancel,
+        on_progress,
+    );
+    let _ = fs::remove_dir_all(&work_dir);
+    result
+}
+
+#[expect(clippy::too_many_arguments, reason = "private helper of run_passes")]
+fn run_passes_in(
+    ffmpeg_exe: &Path,
+    preset: &Preset,
+    input: &Path,
+    output: &Path,
+    work_dir: &Path,
+    hw: HwAccel,
+    cancel: &AtomicBool,
+    mut on_progress: impl FnMut(&'static str, f32),
+) -> Result<(), Error> {
+    let passes = ffmpeg::passes(preset, input, output, work_dir, hw)?;
     let count = passes.len() as f32;
     let mut result = Ok(());
     for (index, pass) in passes.iter().enumerate() {
@@ -89,13 +116,6 @@ fn run_passes(
         }
     }
 
-    for file in passes
-        .iter()
-        .filter_map(|pass| pass.file_to_delete.as_ref())
-    {
-        let _ = fs::remove_file(file);
-        output_path::release(file);
-    }
     if result.is_err() {
         let _ = fs::remove_file(output);
     }
@@ -166,6 +186,26 @@ fn run_pass(
     Ok(())
 }
 
+/// Creates a new folder in the temp folder that only this user can open (0700 on Unix).
+/// Creation fails on any existing name, so a planted folder or link is never used.
+fn private_temp_dir() -> Result<PathBuf, Error> {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    #[cfg_attr(not(unix), expect(unused_mut, reason = "only Unix sets a mode"))]
+    let mut builder = fs::DirBuilder::new();
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+    for _ in 0..100 {
+        let n = NEXT.fetch_add(1, Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("morvio-{}-{n}", std::process::id()));
+        match builder.create(&dir) {
+            Ok(()) => return Ok(dir),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(e.into()),
+        }
+    }
+    Err(std::io::Error::other("no free temp folder name").into())
+}
+
 /// Reads ffmpeg's stderr to the end; stores the first input duration and returns the last lines.
 fn read_stderr(stderr: impl Read, duration_us: &AtomicU64) -> Vec<String> {
     let mut tail = VecDeque::with_capacity(STDERR_TAIL);
@@ -221,6 +261,19 @@ fn parse_duration_us(line: &str) -> Option<u64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_job_gets_a_new_private_temp_folder() {
+        let (a, b) = (private_temp_dir().unwrap(), private_temp_dir().unwrap());
+        let distinct = a != b && a.is_dir() && b.is_dir();
+        #[cfg(unix)]
+        let distinct = distinct && {
+            use std::os::unix::fs::PermissionsExt;
+            fs::metadata(&a).unwrap().permissions().mode() & 0o777 == 0o700
+        };
+        let _ = (fs::remove_dir(&a), fs::remove_dir(&b));
+        assert!(distinct);
+    }
 
     #[test]
     fn duration_is_read_from_the_input_line() {
