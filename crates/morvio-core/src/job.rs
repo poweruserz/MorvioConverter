@@ -12,6 +12,7 @@ use image::DynamicImage;
 
 use crate::ffmpeg::{self, Extra, HwAccel, Pass, Trim};
 use crate::fit::{self, Fit};
+use crate::media::Facts;
 use crate::preset::{PostAction, Preset, Settings};
 use crate::{Error, OutputType, images, media, output_path};
 
@@ -199,7 +200,27 @@ impl Job<'_> {
         output: &Path,
         mut on_progress: impl FnMut(&'static str, f32),
     ) -> Result<(), Error> {
-        let Some(fit) = self.fit_for(input)? else {
+        // The file's facts are read only when a trim or a target size needs its length.
+        let wanted = fit::wanted(self.preset);
+        let facts = if self.trim.is_some() || wanted {
+            Some(media::facts(self.ffmpeg, input)?)
+        } else {
+            None
+        };
+        let duration = facts.as_ref().and_then(|facts| facts.duration);
+        if let (Some(trim), Some(duration)) = (self.trim, duration)
+            && trim.start >= duration
+        {
+            return Err(Error::InvalidSetting {
+                setting: "trim start",
+                value: trim.start.to_string(),
+            });
+        }
+        let Some(fit) = facts
+            .filter(|_| wanted)
+            .map(|f| self.fit_for(&f))
+            .transpose()?
+        else {
             return self.encode(input, output, None, &mut on_progress);
         };
         let target = self.preset.settings.target_size;
@@ -230,18 +251,13 @@ impl Job<'_> {
         Ok(())
     }
 
-    /// The bitrates that fit the recipe's target size, or None when it has none or the format
-    /// has no bitrate to fit.
-    fn fit_for(&self, input: &Path) -> Result<Option<Fit>, Error> {
-        if !fit::wanted(self.preset) {
-            return Ok(None);
-        }
-        let facts = media::facts(self.ffmpeg, input)?;
+    /// The bitrates that fit the recipe's target size, for a file with `facts`.
+    fn fit_for(&self, facts: &Facts) -> Result<Fit, Error> {
         let duration = facts.duration.unwrap_or(0.0);
         let length = self
             .trim
             .map_or(duration, |t| t.length.min(duration - t.start));
-        fit::for_file(self.preset, &facts, length).map(Some)
+        fit::for_file(self.preset, facts, length)
     }
 
     fn encode(

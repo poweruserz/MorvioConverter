@@ -78,12 +78,10 @@ fn extension(path: &Path) -> String {
         .to_lowercase()
 }
 
-/// Images the core decodes itself, and PDFs: shown from a still, not an ffmpeg frame.
+/// Images and PDFs: shown from a still, not a video frame.
 fn is_still(path: &Path) -> bool {
     let ext = extension(path);
-    ext == "pdf"
-        || (images::IMAGE_INPUTS.contains(&ext.as_str())
-            && !images::FFMPEG_DECODED.contains(&ext.as_str()))
+    ext == "pdf" || images::IMAGE_INPUTS.contains(&ext.as_str())
 }
 
 fn facts_of(app: &AppHandle, path: &Path) -> Result<Facts, String> {
@@ -97,7 +95,7 @@ fn facts_of(app: &AppHandle, path: &Path) -> Result<Facts, String> {
 /// seconds (the middle when none is given). Empty for a file with no picture, such as a song.
 fn picture(app: &AppHandle, path: &Path, at: Option<f64>, width: u32) -> Result<String, String> {
     if is_still(path) {
-        return media::still(path, width)
+        return media::still(&ffmpeg_exe(), path, width)
             .map(|jpeg| data_url(&jpeg))
             .map_err(|e| e.to_string());
     }

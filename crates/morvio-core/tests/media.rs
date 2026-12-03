@@ -130,10 +130,67 @@ fn still_of_a_png_is_a_jpeg_of_the_given_width() {
     image::RgbaImage::from_pixel(640, 480, image::Rgba([200, 120, 40, 255]))
         .save(&png)
         .expect("png");
-    let jpeg = media::still(&png, 160).expect("still");
+    let jpeg = media::still(&ffmpeg_exe(), &png, 160).expect("still");
     let image =
         image::load_from_memory_with_format(&jpeg, image::ImageFormat::Jpeg).expect("a JPEG");
     assert_eq!((image.width(), image.height()), (160, 120));
+}
+
+fn jpeg_size(jpeg: &[u8]) -> (u32, u32) {
+    let image =
+        image::load_from_memory_with_format(jpeg, image::ImageFormat::Jpeg).expect("a JPEG");
+    (image.width(), image.height())
+}
+
+#[test]
+fn a_still_smaller_than_asked_keeps_its_size() {
+    let folder = Folder::new("still-small");
+    let png = folder.0.join("Simge.png");
+    image::RgbaImage::from_pixel(100, 80, image::Rgba([200, 120, 40, 255]))
+        .save(&png)
+        .expect("png");
+    let jpeg = media::still(&ffmpeg_exe(), &png, 160).expect("still");
+    assert_eq!(jpeg_size(&jpeg), (100, 80));
+}
+
+#[test]
+fn a_frame_of_a_small_video_keeps_its_size() {
+    let folder = Folder::new("frame-small");
+    let video = folder.0.join("Küçük.mp4");
+    make(&video, &["-f", "lavfi", "-i", "testsrc=s=64x36:r=10:d=1"]);
+    let jpeg = media::frame(&ffmpeg_exe(), &video, 0.5, 160).expect("frame");
+    assert_eq!(jpeg_size(&jpeg), (64, 36));
+}
+
+/// ffmpeg 9 reads an AVIF with transparency, like a tiled phone photo, as a stream group that it
+/// joins with a filter graph of its own; a picture of it must not add a filter of its own.
+#[test]
+fn still_of_an_avif_with_transparency_works() {
+    let folder = Folder::new("still-avif");
+    let avif = folder.0.join("Logo.avif");
+    make(
+        &avif,
+        &[
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=s=320x240:r=1,format=yuva420p",
+            "-filter_complex",
+            "[0]split[c][x];[x]alphaextract[a]",
+            "-map",
+            "[c]",
+            "-map",
+            "[a]",
+            "-frames:v",
+            "1",
+            "-c:v",
+            "libaom-av1",
+            "-still-picture",
+            "1",
+        ],
+    );
+    let jpeg = media::still(&ffmpeg_exe(), &avif, 160).expect("still");
+    assert_eq!(jpeg_size(&jpeg), (160, 120));
 }
 
 /// Converts `input` to an mp4 that fits within `max_height`, with the passes the app would run.
@@ -401,4 +458,68 @@ fn the_preview_is_the_frame_under_the_playhead() {
     let picture = image::load_from_memory(&jpeg).unwrap().to_rgb8();
     let [r, g, b] = picture.get_pixel(32, 18).0;
     assert!(b > 150 && r < 100 && g < 100, "{r} {g} {b}");
+}
+
+#[test]
+fn a_thumbnail_past_the_last_keyframe_is_that_keyframe() {
+    let folder = Folder::new("last-keyframe");
+    let video = folder.0.join("Ekran kaydı.mp4");
+    // Red for a second, then blue; one keyframe, at the start, as screen recordings may have.
+    make(
+        &video,
+        &[
+            "-f",
+            "lavfi",
+            "-i",
+            "color=c=red:s=64x36:r=10:d=1",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=c=blue:s=64x36:r=10:d=3",
+            "-filter_complex",
+            "[0][1]concat=n=2:v=1:a=0",
+            "-c:v",
+            "libx264",
+            "-pix_fmt",
+            "yuv420p",
+            "-g",
+            "1000",
+            "-sc_threshold",
+            "0",
+        ],
+    );
+    // Decoding every frame up to the moment would show blue, slowly on a long recording.
+    let jpeg = media::frame(&ffmpeg_exe(), &video, 2.5, 64).unwrap();
+    let picture = image::load_from_memory(&jpeg).unwrap().to_rgb8();
+    let [r, g, b] = picture.get_pixel(32, 18).0;
+    assert!(r > 150 && g < 100 && b < 100, "{r} {g} {b}");
+}
+
+#[test]
+fn a_trim_that_starts_past_the_end_is_refused() {
+    let folder = Folder::new("trim-past-end");
+    let song = folder.0.join("Şarkı.wav");
+    make(&song, &["-f", "lavfi", "-i", "sine=d=2"]);
+    let mp3 = preset::defaults()
+        .unwrap()
+        .into_iter()
+        .find(|p| p.output == OutputType::Mp3)
+        .unwrap();
+    let result = job::convert(
+        &ffmpeg_exe(),
+        &mp3,
+        &song,
+        &[folder.0.join("Şarkı.mp3")],
+        HwAccel::Off,
+        Some(ffmpeg::Trim {
+            start: 5.0,
+            length: 1.0,
+        }),
+        &AtomicBool::new(false),
+        |_, _| {},
+    );
+    assert!(
+        matches!(result, Err(morvio_core::Error::InvalidSetting { .. })),
+        "{result:?}"
+    );
 }

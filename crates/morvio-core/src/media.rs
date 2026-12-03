@@ -44,6 +44,12 @@ pub fn parse_probe(stderr: &str) -> Facts {
                     .parse()
                     .ok()
             });
+        } else if let Some((_, grid)) = line.split_once(": Tile Grid: ")
+            && line.starts_with("Stream group #")
+        {
+            // The tiles of a phone photo, which ffmpeg joins into this one picture.
+            read_video(grid, &mut facts);
+            in_video = true;
         } else if line.starts_with("Stream #") {
             in_video = false;
             if let Some((_, video)) = line.split_once(": Video: ") {
@@ -351,40 +357,58 @@ pub fn filmstrip(
     })
 }
 
-/// The first keyframe from `at` seconds on, as a JPEG `width` pixels wide: quick, for thumbnails
-/// and the filmstrip. A video whose next keyframe is past its end, such as a short clip with one at
-/// the start, is decoded up to `at` instead.
+/// The first keyframe from `at` seconds on, as a JPEG `width` pixels wide at most: quick, for
+/// thumbnails and the filmstrip. Past a video's last keyframe, as in a screen recording with one at
+/// the start, it is that last keyframe, from decoding keyframes only: decoding every frame up to
+/// `at` would take minutes on a long recording.
 pub fn frame(ffmpeg: &Path, input: &Path, at: f64, width: u32) -> Result<Vec<u8>, Error> {
-    let jpeg = grab(ffmpeg, input, at, width, true)?;
+    let at_text = format!("{at:.3}");
+    let keyframes = ["-skip_frame", "nokey", "-discard", "nokey"];
+    let jpeg = grab(
+        ffmpeg,
+        input,
+        width,
+        &[&keyframes[..], &["-ss", &at_text]].concat(),
+        false,
+    )?;
     if !jpeg.is_empty() {
         return Ok(jpeg);
     }
-    exact_frame(ffmpeg, input, at, width)
+    let before = [&keyframes[..], &["-t", &at_text]].concat();
+    picture_at(grab(ffmpeg, input, width, &before, true)?, at)
 }
 
-/// The frame shown `at` seconds in, as a JPEG `width` pixels wide: what a trim made there starts with.
+/// The frame shown `at` seconds in, as a JPEG `width` pixels wide at most: what a trim made there
+/// starts with.
 pub fn exact_frame(ffmpeg: &Path, input: &Path, at: f64, width: u32) -> Result<Vec<u8>, Error> {
-    let jpeg = grab(ffmpeg, input, at, width, false)?;
+    picture_at(
+        grab(ffmpeg, input, width, &["-ss", &format!("{at:.3}")], false)?,
+        at,
+    )
+}
+
+fn picture_at(jpeg: Vec<u8>, at: f64) -> Result<Vec<u8>, Error> {
     if jpeg.is_empty() {
         return Err(Error::Probe(format!("no picture at {at:.1} s")));
     }
     Ok(jpeg)
 }
 
+/// The first frame decoded with the input options `reading`, or the last one when `last`.
 fn grab(
     ffmpeg: &Path,
     input: &Path,
-    at: f64,
     width: u32,
-    keyframes_only: bool,
+    reading: &[&str],
+    last: bool,
 ) -> Result<Vec<u8>, Error> {
-    let mut args: Vec<OsString> = Vec::new();
-    if keyframes_only {
-        args.extend(os(&["-skip_frame", "nokey"]));
-    }
-    args.extend(os(&["-v", "error", "-ss", &format!("{at:.3}"), "-i"]));
+    let mut args = os(&["-v", "error"]);
+    args.extend(os(reading));
+    args.push("-i".into());
     args.push(input.as_os_str().to_owned());
-    let filter = format!("scale={width}:-2,format=yuvj420p");
+    // A smaller picture keeps its size; `reverse` holds the (small) frames and gives the last first.
+    let reverse = if last { "reverse," } else { "" };
+    let filter = format!("scale='min({width},iw)':-2,{reverse}format=yuvj420p");
     args.extend(os(&[
         "-an",
         "-frames:v",
@@ -408,15 +432,38 @@ fn os(args: &[&str]) -> Vec<OsString> {
     args.iter().map(OsString::from).collect()
 }
 
-/// A JPEG `width` pixels wide of an image, or of a PDF's first page.
-pub fn still(input: &Path, width: u32) -> Result<Vec<u8>, Error> {
+/// A JPEG `width` pixels wide at most of an image, or of a PDF's first page.
+pub fn still(ffmpeg: &Path, input: &Path, width: u32) -> Result<Vec<u8>, Error> {
     let ext = extension(input);
     let img = if ext == "pdf" {
         images::pdf_first_page(input, width)?
+    } else if images::FFMPEG_DECODED.contains(&ext.as_str()) {
+        // ffmpeg joins a phone photo's tiles, or a picture and its transparency, with a filter
+        // graph of its own that takes no filter of ours: it decodes, and the scaling is done here.
+        let args = os(&["-v", "error", "-i"])
+            .into_iter()
+            .chain([input.as_os_str().to_owned()])
+            .chain(os(&[
+                "-frames:v",
+                "1",
+                "-f",
+                "image2pipe",
+                "-c:v",
+                "png",
+                "pipe:1",
+            ]))
+            .collect();
+        let mut png = Vec::new();
+        run(ffmpeg, args, |bytes| png.extend_from_slice(bytes))?;
+        image::load_from_memory_with_format(&png, image::ImageFormat::Png)?
     } else {
         images::decode(input, &ext)?
     };
-    let small = img.resize(width, u32::MAX, image::imageops::FilterType::Triangle);
+    let small = if img.width() > width {
+        img.resize(width, u32::MAX, image::imageops::FilterType::Triangle)
+    } else {
+        img
+    };
     let mut jpeg = Cursor::new(Vec::new());
     DynamicImage::ImageRgb8(small.to_rgb8()).write_to(&mut jpeg, image::ImageFormat::Jpeg)?;
     Ok(jpeg.into_inner())
@@ -490,6 +537,19 @@ At least one output file must be specified
     #[test]
     fn probe_reads_the_overall_bitrate() {
         assert_eq!(parse_probe(SAMPLE_MOV).bitrate_kbps, Some(685));
+    }
+
+    /// A phone photo is a grid of tiles that ffmpeg 9 lists as one stream group.
+    #[test]
+    fn a_tile_grid_is_one_picture() {
+        let grid = "Input #0, mov,mp4,m4a,3gp,3g2,mj2, from 'IMG_0001.heic':
+  Duration: N/A, start: 0.000000, bitrate: N/A
+  Stream group #0:0[0x3f1]: Tile Grid: hevc (Main) (hvc1 / 0x31637668), yuv420p(tv), 2560x1440 (default)";
+        let f = parse_probe(grid);
+        assert_eq!(
+            (f.video_codec.as_deref(), f.width, f.height),
+            (Some("hevc"), Some(2560), Some(1440))
+        );
     }
 
     #[test]
