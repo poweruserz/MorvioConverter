@@ -62,10 +62,10 @@ fn preset_tables(xml: &str, include_defaults: bool) -> Result<Vec<Table>, Error>
                 .filter(move |n| n.has_tag_name(tag))
                 .map(|n| n.text().unwrap_or_default())
         };
-        // Morvio does not read audio CDs; a preset left without inputs was a CD extraction one.
+        // Morvio reads neither audio CDs nor GIMP files; a preset left without inputs was a CD extraction one.
         let inputs: Vec<Value> = texts("InputTypes")
             .map(str::to_lowercase)
-            .filter(|ext| ext != "cda")
+            .filter(|ext| ext != "cda" && ext != "xcf")
             .map(Value::String)
             .collect();
         if inputs.is_empty() {

@@ -25,9 +25,9 @@ use crate::{Error, OutputType};
 const PDF_DPI: f32 = 200.0;
 
 /// The C# app's image inputs: files read as one still image.
-pub const IMAGE_INPUTS: [&str; 22] = [
+pub const IMAGE_INPUTS: [&str; 21] = [
     "arw", "avif", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef",
-    "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp", "xcf",
+    "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp",
 ];
 
 /// Inputs ffmpeg decodes for us; heic needs ffmpeg 8.1 or newer.
@@ -43,9 +43,6 @@ pub fn decode(input: &Path, ext: &str) -> Result<DynamicImage, Error> {
     match ext {
         "svg" => render_svg(input),
         "dds" => decode_dds(input),
-        "xcf" => Err(Error::NotSupportedYet(
-            "GIMP .xcf files are not supported yet".to_owned(),
-        )),
         raw if CAMERA_RAW.contains(&raw) => decode_raw(input),
         _ => {
             let mut decoder = ImageReader::open(input)?

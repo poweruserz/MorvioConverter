@@ -4,7 +4,7 @@ Usage: python tools/e2e_presets.py path/to/morvio
 Needs ffmpeg on PATH, Pillow, and optionally pillow-heif for a .heic sample
 (pip install pillow pillow-heif). Set MORVIO_PDFIUM to the pdfium library for PDF presets.
 
-Samples are generated small, in a temporary folder. Camera raw, .xcf, .ape and Bink samples
+Samples are generated small, in a temporary folder. Camera raw, .ape and Bink samples
 cannot be generated here and are reported as not covered; Office inputs are not supported yet.
 Linux's ffmpeg 8.0 cannot read .heic yet, so it is left out there.
 Exits with 1 if a conversion fails or a preset could not be run at all.

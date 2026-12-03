@@ -103,7 +103,7 @@ video_scale = 1.0
 [[preset]]
 name = "To Gif"
 output = "gif"
-inputs = ["xcf", "gif", "3gp", "3gpp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpg", "mpeg", "ogv", "rm", "ts", "webm", "wmv", "arw", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
+inputs = ["gif", "3gp", "3gpp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpg", "mpeg", "ogv", "rm", "ts", "webm", "wmv", "arw", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
 template = "(p)(f)"
 post_action = "none"
 
@@ -115,7 +115,7 @@ video_scale = 1.0
 [[preset]]
 name = "To Gif (low quality)"
 output = "gif"
-inputs = ["xcf", "gif", "3gp", "3gpp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpg", "mpeg", "ogv", "rm", "ts", "webm", "wmv", "arw", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
+inputs = ["gif", "3gp", "3gpp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpg", "mpeg", "ogv", "rm", "ts", "webm", "wmv", "arw", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
 template = "(p)(f)"
 post_action = "none"
 
@@ -265,7 +265,7 @@ ffmpeg_custom_command = ""
 [[preset]]
 name = "To Png"
 output = "png"
-inputs = ["xcf", "arw", "avif", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
+inputs = ["arw", "avif", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
 template = "(p)(f)"
 post_action = "none"
 
@@ -278,7 +278,7 @@ image_scale = 1.0
 [[preset]]
 name = "To Png (paged)"
 output = "png"
-inputs = ["xcf", "doc", "docx", "odp", "ods", "odt", "pdf", "ppt", "pptx", "xls", "xlsx"]
+inputs = ["doc", "docx", "odp", "ods", "odt", "pdf", "ppt", "pptx", "xls", "xlsx"]
 template = "(p)(f) (n:i) of (n:c)"
 post_action = "none"
 
@@ -291,7 +291,7 @@ image_scale = 1.0
 [[preset]]
 name = "To Webp"
 output = "webp"
-inputs = ["xcf", "arw", "avif", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
+inputs = ["arw", "avif", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
 template = "(p)(f)"
 post_action = "none"
 
@@ -305,7 +305,7 @@ image_scale = 1.0
 [[preset]]
 name = "To Avif"
 output = "avif"
-inputs = ["xcf", "arw", "avif", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
+inputs = ["arw", "avif", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
 template = "(p)(f)"
 post_action = "none"
 
@@ -319,7 +319,7 @@ image_scale = 1.0
 [[preset]]
 name = "To Jpg"
 output = "jpg"
-inputs = ["xcf", "arw", "avif", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
+inputs = ["arw", "avif", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
 template = "(p)(f)"
 post_action = "none"
 
@@ -333,7 +333,7 @@ image_scale = 1.0
 [[preset]]
 name = "To Ico"
 output = "ico"
-inputs = ["xcf", "arw", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
+inputs = ["arw", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
 template = "(p)(f)"
 post_action = "none"
 
@@ -342,7 +342,7 @@ post_action = "none"
 [[preset]]
 name = "To Pdf"
 output = "pdf"
-inputs = ["xcf", "doc", "docx", "odp", "ods", "odt", "ppt", "pptx", "xls", "xlsx", "arw", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
+inputs = ["doc", "docx", "odp", "ods", "odt", "ppt", "pptx", "xls", "xlsx", "arw", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
 template = "(p)(f)"
 post_action = "none"
 
@@ -433,7 +433,7 @@ video_scale = 0.75
 [[preset]]
 name = "Scale 75%/To Png"
 output = "png"
-inputs = ["xcf", "arw", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
+inputs = ["arw", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
 template = "(p)(f)-small"
 post_action = "none"
 
@@ -446,7 +446,7 @@ image_scale = 0.75
 [[preset]]
 name = "Scale 75%/To Webp"
 output = "webp"
-inputs = ["xcf", "arw", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
+inputs = ["arw", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
 template = "(p)(f)"
 post_action = "none"
 
@@ -460,7 +460,7 @@ image_scale = 0.75
 [[preset]]
 name = "Scale 75%/To Jpg"
 output = "jpg"
-inputs = ["xcf", "arw", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
+inputs = ["arw", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
 template = "(p)(f)"
 post_action = "none"
 
@@ -556,7 +556,7 @@ video_scale = 0.25
 [[preset]]
 name = "Scale 25%/To Png"
 output = "png"
-inputs = ["xcf", "arw", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
+inputs = ["arw", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
 template = "(p)(f)-small"
 post_action = "none"
 
@@ -569,7 +569,7 @@ image_scale = 0.25
 [[preset]]
 name = "Scale 25%/To Webp"
 output = "webp"
-inputs = ["xcf", "arw", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
+inputs = ["arw", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
 template = "(p)(f)"
 post_action = "none"
 
@@ -583,7 +583,7 @@ image_scale = 0.25
 [[preset]]
 name = "Scale 25%/To Jpg"
 output = "jpg"
-inputs = ["xcf", "arw", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
+inputs = ["arw", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
 template = "(p)(f)"
 post_action = "none"
 
@@ -873,7 +873,7 @@ image_scale = 1.0
 [[preset]]
 name = "Rotate left/To Webp"
 output = "webp"
-inputs = ["arw", "bmp", "cr2", "exr", "ico", "jpg", "jpeg", "raf", "png", "psd", "svg", "tga", "tif", "tiff", "xcf", "webp", "dng", "nef", "dds", "heic", "jfif"]
+inputs = ["arw", "bmp", "cr2", "exr", "ico", "jpg", "jpeg", "raf", "png", "psd", "svg", "tga", "tif", "tiff", "webp", "dng", "nef", "dds", "heic", "jfif"]
 template = "(p)(f)"
 post_action = "none"
 
@@ -887,7 +887,7 @@ image_scale = 1.0
 [[preset]]
 name = "Rotate left/To Jpg"
 output = "jpg"
-inputs = ["arw", "bmp", "cr2", "exr", "ico", "jpg", "jpeg", "raf", "png", "psd", "svg", "tga", "tif", "tiff", "xcf", "webp", "dng", "nef", "jfif", "heic", "dds"]
+inputs = ["arw", "bmp", "cr2", "exr", "ico", "jpg", "jpeg", "raf", "png", "psd", "svg", "tga", "tif", "tiff", "webp", "dng", "nef", "jfif", "heic", "dds"]
 template = "(p)(f)"
 post_action = "none"
 
@@ -1013,7 +1013,7 @@ image_scale = 1.0
 [[preset]]
 name = "Rotate right/To Webp"
 output = "webp"
-inputs = ["xcf", "arw", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
+inputs = ["arw", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
 template = "(p)(f)"
 post_action = "none"
 
@@ -1027,7 +1027,7 @@ image_scale = 1.0
 [[preset]]
 name = "Rotate right/To Jpg"
 output = "jpg"
-inputs = ["xcf", "arw", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
+inputs = ["arw", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
 template = "(p)(f)"
 post_action = "none"
 
