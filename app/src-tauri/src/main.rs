@@ -1,6 +1,7 @@
-//! Morvio Converter's desktop app: the files being converted, and the settings.
+//! Morvio Converter's desktop app: one window to add files, pick formats, follow the
+//! conversions, and edit the presets and settings.
 //!
-//! `morvio-app --preset NAME FILE...` converts the files; without them it opens the settings.
+//! `morvio-app --preset NAME FILE...` (the right-click menus) starts converting the files at once.
 //! Only one instance runs: a second launch hands its files to the first.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -48,14 +49,17 @@ fn settings_path() -> Option<PathBuf> {
     preset::user_presets_path().map(|path| path.with_file_name("settings.toml"))
 }
 
-/// One file in the progress window. `revision` grows with each change, so the window can drop stale copies.
+/// One file being converted. `revision` grows with each change, so the window can drop stale copies.
 #[derive(Clone, Serialize)]
 struct JobView {
     id: u64,
     revision: u64,
     input: PathBuf,
+    input_size: u64,
     preset: String,
     outputs: Vec<PathBuf>,
+    /// All outputs together, once done.
+    output_size: u64,
     /// queued, running, done, failed or cancelled
     state: &'static str,
     step: &'static str,
@@ -105,10 +109,113 @@ fn language(state: State<'_, AppState>) -> String {
     lock(&state.settings).language.clone()
 }
 
-// Async: on Windows, creating a window in a synchronous command deadlocks WebView2.
+/// The user is doing something: a pending automatic exit stops.
 #[tauri::command]
-async fn open_settings(app: AppHandle) -> Result<(), String> {
-    show_settings(&app).map_err(|e| e.to_string())
+fn keep_open(app: AppHandle) {
+    stop_pending_exit(&app);
+}
+
+/// A file the user added, with the presets that can convert it.
+#[derive(Serialize)]
+struct FileInfo {
+    path: PathBuf,
+    size: u64,
+    presets: Vec<String>,
+}
+
+/// Most files one drop adds, so dropping a whole drive does not stall the window.
+const MAX_FILES: usize = 2000;
+
+/// The files among `paths`, in order, with folders opened recursively. Hidden entries and
+/// links to folders inside them are skipped, so a link cannot loop.
+fn expand(paths: Vec<PathBuf>) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    let mut pending: Vec<PathBuf> = paths.into_iter().rev().collect();
+    while let Some(path) = pending.pop() {
+        if files.len() == MAX_FILES {
+            break;
+        }
+        if path.is_file() {
+            files.push(path);
+        } else if let Ok(entries) = std::fs::read_dir(&path) {
+            let mut children: Vec<PathBuf> = entries
+                .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+                .filter(|child| {
+                    let hidden = child
+                        .file_name()
+                        .is_some_and(|name| name.to_string_lossy().starts_with('.'));
+                    !hidden && !(child.is_symlink() && child.is_dir())
+                })
+                .collect();
+            children.sort();
+            pending.extend(children.into_iter().rev());
+        }
+    }
+    files
+}
+
+// Async, so a large folder is read off the window's thread.
+#[tauri::command]
+async fn inspect(state: State<'_, AppState>, paths: Vec<PathBuf>) -> Result<Vec<FileInfo>, String> {
+    let presets = lock(&state.presets).clone();
+    Ok(expand(paths)
+        .into_iter()
+        .map(|path| {
+            let extension = path
+                .extension()
+                .map(|e| e.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            FileInfo {
+                size: std::fs::metadata(&path).map_or(0, |m| m.len()),
+                presets: presets
+                    .iter()
+                    .filter(|p| p.accepts(&extension))
+                    .map(|p| p.name.clone())
+                    .collect(),
+                path,
+            }
+        })
+        .collect())
+}
+
+#[derive(Deserialize)]
+struct ConvertRequest {
+    path: PathBuf,
+    preset: String,
+}
+
+/// Starts converting the files; returns their job ids, in order.
+#[tauri::command]
+fn convert(app: AppHandle, files: Vec<ConvertRequest>) -> Vec<u64> {
+    files
+        .into_iter()
+        .map(|file| add_job(&app, &file.preset, file.path))
+        .collect()
+}
+
+#[tauri::command]
+fn clear_finished(state: State<'_, AppState>) {
+    lock(&state.jobs).retain(|job| matches!(job.view.state, "queued" | "running"));
+}
+
+/// The first output of a finished job: the window can only open files the app wrote.
+fn finished_output(state: &AppState, id: u64) -> Result<PathBuf, String> {
+    lock(&state.jobs)
+        .iter()
+        .find(|job| job.view.id == id && job.view.state == "done")
+        .and_then(|job| job.view.outputs.first().cloned())
+        .ok_or_else(|| "this conversion has no finished file".to_owned())
+}
+
+#[tauri::command]
+fn reveal(state: State<'_, AppState>, id: u64) -> Result<(), String> {
+    tauri_plugin_opener::reveal_item_in_dir(finished_output(&state, id)?).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn open_output(state: State<'_, AppState>, id: u64) -> Result<(), String> {
+    tauri_plugin_opener::open_path(finished_output(&state, id)?, None::<&str>)
+        .map_err(|e| e.to_string())
 }
 
 #[derive(Serialize)]
@@ -172,24 +279,18 @@ fn check_names(presets: &[Preset]) -> Result<(), String> {
     Ok(())
 }
 
-fn show_window(app: &AppHandle, label: &str, page: &str, size: (f64, f64)) -> tauri::Result<()> {
-    if let Some(window) = app.get_webview_window(label) {
+fn show_window(app: &AppHandle) -> tauri::Result<()> {
+    if let Some(window) = app.get_webview_window("main") {
         window.unminimize()?;
         window.show()?;
         return window.set_focus();
     }
-    WebviewWindowBuilder::new(app, label, WebviewUrl::App(page.into()))
+    WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title("Morvio Converter")
-        .inner_size(size.0, size.1)
-        .min_inner_size(420.0, 240.0)
+        .inner_size(1040.0, 700.0)
+        .min_inner_size(720.0, 480.0)
         .build()?;
     Ok(())
-}
-
-fn show_settings(app: &AppHandle) -> tauri::Result<()> {
-    // As the C# app: opening the settings keeps the app open.
-    stop_pending_exit(app);
-    show_window(app, "settings", "settings.html", (960.0, 680.0))
 }
 
 fn stop_pending_exit(app: &AppHandle) {
@@ -199,7 +300,7 @@ fn stop_pending_exit(app: &AppHandle) {
     let _ = app.emit("exit-countdown", 0);
 }
 
-/// `--preset NAME FILE...` converts the files; anything else opens the settings.
+/// `--preset NAME FILE...` starts converting the files; anything else just shows the window.
 fn handle_launch(app: &AppHandle, args: &[String], cwd: &Path) {
     let mut preset = None;
     let mut files = Vec::new();
@@ -211,55 +312,55 @@ fn handle_launch(app: &AppHandle, args: &[String], cwd: &Path) {
             files.push(cwd.join(arg));
         }
     }
-    let shown = match preset {
-        Some(name) if !files.is_empty() => {
-            let shown = show_window(app, "main", "index.html", (640.0, 420.0));
-            add_jobs(app, &name, files);
-            shown
-        }
-        _ => show_settings(app),
-    };
-    if let Err(error) = shown {
+    // A new launch, with or without files, means the user wants the app open.
+    stop_pending_exit(app);
+    if let Err(error) = show_window(app) {
         eprintln!("cannot open the window: {error}");
+    }
+    if let Some(name) = preset {
+        for file in files {
+            add_job(app, &name, file);
+        }
     }
 }
 
-fn add_jobs(app: &AppHandle, preset_name: &str, files: Vec<PathBuf>) {
+fn add_job(app: &AppHandle, preset_name: &str, input: PathBuf) -> u64 {
     stop_pending_exit(app);
     let state = app.state::<AppState>();
     let preset = preset::find(&lock(&state.presets), preset_name).cloned();
-    for input in files {
-        let id = state.next_id.fetch_add(1, Ordering::Relaxed);
-        let cancel = Arc::new(AtomicBool::new(false));
-        let mut view = JobView {
-            id,
-            revision: 0,
-            input: input.clone(),
-            preset: preset_name.to_owned(),
-            outputs: Vec::new(),
-            state: "queued",
-            step: "",
-            progress: 0.0,
-            error: String::new(),
-        };
-        if preset.is_none() {
-            view.state = "failed";
-            view.error = format!("no preset named `{preset_name}`");
-        }
-        let _ = app.emit("job", &view);
-        lock(&state.jobs).push(Job {
-            view,
-            cancel: Arc::clone(&cancel),
-        });
-        if let Some(preset) = &preset {
-            state.queue.push(Task {
-                id,
-                preset: preset.clone(),
-                input,
-                cancel,
-            });
-        }
+    let id = state.next_id.fetch_add(1, Ordering::Relaxed);
+    let cancel = Arc::new(AtomicBool::new(false));
+    let mut view = JobView {
+        id,
+        revision: 0,
+        input_size: std::fs::metadata(&input).map_or(0, |m| m.len()),
+        input: input.clone(),
+        preset: preset_name.to_owned(),
+        outputs: Vec::new(),
+        output_size: 0,
+        state: "queued",
+        step: "",
+        progress: 0.0,
+        error: String::new(),
+    };
+    if preset.is_none() {
+        view.state = "failed";
+        view.error = format!("no preset named `{preset_name}`");
     }
+    let _ = app.emit("job", &view);
+    lock(&state.jobs).push(Job {
+        view,
+        cancel: Arc::clone(&cancel),
+    });
+    if let Some(preset) = preset {
+        state.queue.push(Task {
+            id,
+            preset,
+            input,
+            cancel,
+        });
+    }
+    id
 }
 
 /// Keeps each job's view up to date and tells the windows; runs on the queue's workers.
@@ -284,6 +385,10 @@ fn on_event(app: AppHandle, jobs: Arc<Mutex<Vec<Job>>>) -> impl Fn(u64, Event<'_
                 Event::Done { outputs } => {
                     view.state = "done";
                     view.outputs = outputs.to_vec();
+                    view.output_size = outputs
+                        .iter()
+                        .map(|o| std::fs::metadata(o).map_or(0, |m| m.len()))
+                        .sum();
                     view.progress = 1.0;
                 }
                 Event::Failed { error } => {
@@ -371,8 +476,9 @@ fn main() -> tauri::Result<()> {
         .and_then(|text| toml::from_str(&text).ok())
         .unwrap_or_default();
 
-    let builder =
-        tauri::Builder::default().plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
+    let builder = tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
             // Off the event loop: creating a window from its handler deadlocks WebView2 on Windows.
             let app = app.clone();
             std::thread::spawn(move || {
@@ -391,9 +497,14 @@ fn main() -> tauri::Result<()> {
         .invoke_handler(tauri::generate_handler![
             jobs,
             cancel,
+            clear_finished,
+            convert,
+            inspect,
+            keep_open,
             language,
-            open_settings,
             load_settings,
+            open_output,
+            reveal,
             save_settings
         ])
         .setup(move |app| {
@@ -445,6 +556,24 @@ mod tests {
             ..AppSettings::default()
         };
         assert_eq!(settings, expected);
+    }
+
+    #[test]
+    fn folders_open_into_their_files_in_order_without_hidden_ones() {
+        let root = std::env::temp_dir().join(format!("morvio-expand-{}", std::process::id()));
+        for dir in ["b", ".hidden"] {
+            std::fs::create_dir_all(root.join(dir)).unwrap();
+        }
+        for file in ["c.mp3", "a.mov", "b/d.png", ".hidden/e.png"] {
+            std::fs::write(root.join(file), b"x").unwrap();
+        }
+        let files = expand(vec![root.join("c.mp3"), root.clone()]);
+        std::fs::remove_dir_all(&root).unwrap();
+        let expected: Vec<PathBuf> = ["c.mp3", "a.mov", "b/d.png", "c.mp3"]
+            .iter()
+            .map(|f| root.join(f))
+            .collect();
+        assert_eq!(files, expected);
     }
 
     #[test]

@@ -16,8 +16,11 @@ tauri-build = { version = "2.6.3", features = [] }
 morvio-core = { path = "../../crates/morvio-core" }
 serde = { version = "1.0.229", features = ["derive"] }
 tauri = { version = "2.11.6", features = [] }
+# 2.9 needs tauri 2.13, and tauri-plugin-mcp-bridge 0.13 pins tauri to 2.12.
+tauri-plugin-dialog = "2.8.4"
 # Lets the Tauri MCP server drive the app; registered in debug builds only.
 tauri-plugin-mcp-bridge = "0.13.2"
+tauri-plugin-opener = "2.7.3"
 tauri-plugin-single-instance = "2.4.5"
 toml = "1.2.3"
 

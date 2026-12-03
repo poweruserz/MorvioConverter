@@ -5,25 +5,85 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Morvio Converter</title>
     <link rel="stylesheet" href="style.css" />
-    <script type="module" src="progress.js"></script>
+    <script type="module" src="app.js"></script>
   </head>
-  <body class="progress-page">
-    <header>
-      <h1 data-i18n="ConversionQueueTitle"></h1>
-      <button id="open-settings" class="icon" data-i18n-title="SettingsButtonTooltip" aria-label="Settings">⚙</button>
-    </header>
-    <ul id="jobs"></ul>
-    <footer id="countdown" aria-live="polite"></footer>
-    <template id="job">
-      <li class="job">
-        <div class="texts">
-          <div class="name"></div>
-          <div class="from"></div>
-          <progress max="1" value="0"></progress>
-          <div class="state"></div>
+  <body>
+    <svg xmlns="http://www.w3.org/2000/svg" hidden>
+      <symbol id="i-convert" viewBox="0 0 24 24"><path d="M4 7h13l-3-3M20 17H7l3 3" /></symbol>
+      <symbol id="i-presets" viewBox="0 0 24 24"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1" /><circle cx="15" cy="6" r="2" /><circle cx="9" cy="12" r="2" /><circle cx="17" cy="18" r="2" /></symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" /></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15M14 7l5 5-5 5" /></symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5" /></symbol>
+      <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></symbol>
+      <symbol id="i-open" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" /></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></symbol>
+      <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6" /></symbol>
+      <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6" /></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></symbol>
+    </svg>
+
+    <div class="app">
+      <nav class="sidebar">
+        <div class="brand">Morvio</div>
+        <button class="nav-item" data-view="convert" aria-current="page">
+          <svg class="icon"><use href="#i-convert" /></svg><span data-i18n="NavConvert"></span>
+          <span class="nav-count" id="active-count" hidden></span>
+        </button>
+        <button class="nav-item" data-view="presets">
+          <svg class="icon"><use href="#i-presets" /></svg><span data-i18n="NavPresets"></span>
+        </button>
+        <button class="nav-item" data-view="settings">
+          <svg class="icon"><use href="#i-settings" /></svg><span data-i18n="NavSettings"></span>
+        </button>
+      </nav>
+
+      <main>
+        <div class="banner" id="countdown" role="status" hidden></div>
+
+        <section class="view" id="view-convert">
+          <div class="empty" id="drop-hero">
+            <div class="badge-pile" aria-hidden="true">
+              <span class="badge big" data-kind="video">MOV</span>
+              <span class="badge big" data-kind="audio">MP3</span>
+              <span class="badge big" data-kind="image">JPG</span>
+              <span class="badge big" data-kind="document">PDF</span>
+              <span class="badge big" data-kind="image">PNG</span>
+            </div>
+            <h1 data-i18n="DropTitle"></h1>
+            <button class="primary" data-action="add-files"><svg class="icon"><use href="#i-plus" /></svg><span data-i18n="AddFiles"></span></button>
+            <p class="hint" data-i18n="DropHint"></p>
+          </div>
+
+          <div class="queue" id="queue" hidden>
+            <header class="view-header">
+              <h1 data-i18n="ConversionQueueTitle"></h1>
+              <button data-action="add-files"><svg class="icon"><use href="#i-plus" /></svg><span data-i18n="AddFiles"></span></button>
+            </header>
+            <ul class="rows" id="rows"></ul>
+            <footer class="queue-footer">
+              <span class="ready" id="ready-count"></span>
+              <button id="clear-finished" data-i18n="ClearFinished" hidden></button>
+              <button class="primary" id="convert-all"><span data-i18n="ConvertButton"></span></button>
+            </footer>
+          </div>
+
+          <div class="drop-overlay" id="drop-overlay" hidden><span data-i18n="DropToAdd"></span></div>
+        </section>
+
+        <section class="view" id="view-presets" hidden></section>
+        <section class="view" id="view-settings" hidden></section>
+
+        <div class="savebar" id="savebar" hidden>
+          <span class="savebar-text" data-i18n="UnsavedChanges"></span>
+          <span class="error" id="save-error" role="alert"></span>
+          <button id="discard" data-i18n="Discard"></button>
+          <button class="primary" id="save" data-i18n="Save"></button>
         </div>
-        <button class="cancel icon" data-i18n-title="CancelJobTooltip" aria-label="Cancel">✕</button>
-      </li>
-    </template>
+        <div class="toast" id="toast" role="status" hidden></div>
+      </main>
+    </div>
   </body>
 </html>
