@@ -25,6 +25,8 @@ pub struct Facts {
     pub audio_codec: Option<String>,
     pub audio_channels: Option<u32>,
     pub pages: Option<usize>,
+    /// The whole file's bitrate, kilobits a second.
+    pub bitrate_kbps: Option<u32>,
 }
 
 /// The facts in `ffmpeg -hide_banner -i INPUT`'s output: the duration, and the first video
@@ -36,6 +38,12 @@ pub fn parse_probe(stderr: &str) -> Facts {
     for line in stderr.lines().map(str::trim) {
         if let Some(rest) = line.strip_prefix("Duration: ") {
             facts.duration = rest.split(',').next().and_then(parse_clock);
+            facts.bitrate_kbps = rest.split(", ").find_map(|part| {
+                part.strip_prefix("bitrate: ")?
+                    .strip_suffix(" kb/s")?
+                    .parse()
+                    .ok()
+            });
         } else if line.starts_with("Stream #") {
             in_video = false;
             if let Some((_, video)) = line.split_once(": Video: ") {
@@ -343,39 +351,57 @@ pub fn filmstrip(
     })
 }
 
-/// The first keyframe from `at` seconds on, as a JPEG `width` pixels wide. A video whose next
-/// keyframe is past its end, such as a short clip with one at the start, is decoded in full up
-/// to `at` instead.
+/// The first keyframe from `at` seconds on, as a JPEG `width` pixels wide: quick, for thumbnails
+/// and the filmstrip. A video whose next keyframe is past its end, such as a short clip with one at
+/// the start, is decoded up to `at` instead.
 pub fn frame(ffmpeg: &Path, input: &Path, at: f64, width: u32) -> Result<Vec<u8>, Error> {
-    for keyframes_only in [true, false] {
-        let mut args: Vec<OsString> = Vec::new();
-        if keyframes_only {
-            args.extend(os(&["-skip_frame", "nokey"]));
-        }
-        args.extend(os(&["-v", "error", "-ss", &format!("{at:.3}"), "-i"]));
-        args.push(input.as_os_str().to_owned());
-        let filter = format!("scale={width}:-2,format=yuvj420p");
-        args.extend(os(&[
-            "-an",
-            "-frames:v",
-            "1",
-            "-vf",
-            &filter,
-            "-q:v",
-            "5",
-            "-f",
-            "image2pipe",
-            "-c:v",
-            "mjpeg",
-            "pipe:1",
-        ]));
-        let mut jpeg = Vec::new();
-        run(ffmpeg, args, |bytes| jpeg.extend_from_slice(bytes))?;
-        if !jpeg.is_empty() {
-            return Ok(jpeg);
-        }
+    let jpeg = grab(ffmpeg, input, at, width, true)?;
+    if !jpeg.is_empty() {
+        return Ok(jpeg);
     }
-    Err(Error::Probe(format!("no picture at {at:.1} s")))
+    exact_frame(ffmpeg, input, at, width)
+}
+
+/// The frame shown `at` seconds in, as a JPEG `width` pixels wide: what a trim made there starts with.
+pub fn exact_frame(ffmpeg: &Path, input: &Path, at: f64, width: u32) -> Result<Vec<u8>, Error> {
+    let jpeg = grab(ffmpeg, input, at, width, false)?;
+    if jpeg.is_empty() {
+        return Err(Error::Probe(format!("no picture at {at:.1} s")));
+    }
+    Ok(jpeg)
+}
+
+fn grab(
+    ffmpeg: &Path,
+    input: &Path,
+    at: f64,
+    width: u32,
+    keyframes_only: bool,
+) -> Result<Vec<u8>, Error> {
+    let mut args: Vec<OsString> = Vec::new();
+    if keyframes_only {
+        args.extend(os(&["-skip_frame", "nokey"]));
+    }
+    args.extend(os(&["-v", "error", "-ss", &format!("{at:.3}"), "-i"]));
+    args.push(input.as_os_str().to_owned());
+    let filter = format!("scale={width}:-2,format=yuvj420p");
+    args.extend(os(&[
+        "-an",
+        "-frames:v",
+        "1",
+        "-vf",
+        &filter,
+        "-q:v",
+        "5",
+        "-f",
+        "image2pipe",
+        "-c:v",
+        "mjpeg",
+        "pipe:1",
+    ]));
+    let mut jpeg = Vec::new();
+    run(ffmpeg, args, |bytes| jpeg.extend_from_slice(bytes))?;
+    Ok(jpeg)
 }
 
 fn os(args: &[&str]) -> Vec<OsString> {
@@ -459,6 +485,11 @@ At least one output file must be specified
             (f.audio_codec.as_deref(), f.audio_channels),
             (Some("aac"), Some(2))
         );
+    }
+
+    #[test]
+    fn probe_reads_the_overall_bitrate() {
+        assert_eq!(parse_probe(SAMPLE_MOV).bitrate_kbps, Some(685));
     }
 
     #[test]

@@ -340,3 +340,65 @@ fn an_image_estimate_is_its_converted_size() {
     .unwrap();
     assert!(guess.is_some_and(|bytes| bytes > 1000), "{guess:?}");
 }
+
+#[test]
+fn a_gif_estimate_of_a_long_video_works() {
+    let folder = Folder::new("estimate-gif");
+    let video = folder.0.join("Tatil 2026.mov");
+    make(&video, &["-f", "lavfi", "-i", "testsrc=s=160x90:r=10:d=12"]);
+    let gif = preset::defaults()
+        .unwrap()
+        .into_iter()
+        .find(|p| p.output == OutputType::Gif)
+        .unwrap();
+    let facts = media::facts(&ffmpeg_exe(), &video).unwrap();
+    let guess = estimate::estimate(
+        &ffmpeg_exe(),
+        &gif,
+        &video,
+        &facts,
+        None,
+        &AtomicBool::new(false),
+    );
+    assert!(matches!(guess, Ok(Some(bytes)) if bytes > 0), "{guess:?}");
+}
+
+#[test]
+fn the_preview_is_the_frame_under_the_playhead() {
+    let folder = Folder::new("exact-frame");
+    let video = folder.0.join("Röportaj kaydı.mp4");
+    // Red for a second, blue for two, then green; keyframes only at 0 and 3 s.
+    make(
+        &video,
+        &[
+            "-f",
+            "lavfi",
+            "-i",
+            "color=c=red:s=64x36:r=10:d=1",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=c=blue:s=64x36:r=10:d=2",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=c=lime:s=64x36:r=10:d=1",
+            "-filter_complex",
+            "[0][1][2]concat=n=3:v=1:a=0",
+            "-c:v",
+            "libx264",
+            "-pix_fmt",
+            "yuv420p",
+            "-g",
+            "1000",
+            "-sc_threshold",
+            "0",
+            "-force_key_frames",
+            "0,3",
+        ],
+    );
+    let jpeg = media::exact_frame(&ffmpeg_exe(), &video, 1.5, 64).unwrap();
+    let picture = image::load_from_memory(&jpeg).unwrap().to_rgb8();
+    let [r, g, b] = picture.get_pixel(32, 18).0;
+    assert!(b > 150 && r < 100 && g < 100, "{r} {g} {b}");
+}

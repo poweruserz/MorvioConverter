@@ -6,14 +6,15 @@ use std::sync::atomic::AtomicBool;
 
 use crate::ffmpeg::{self, Extra, HwAccel, Trim};
 use crate::media::Facts;
-use crate::{Error, OutputType, Preset, fit, job};
+use crate::{Error, OutputType, Preset, fit, images, job};
 
 /// A video is measured at three points of the kept part, a few seconds at each.
 const SAMPLE_AT: [f64; 3] = [0.25, 0.5, 0.75];
 const SAMPLE_SECONDS: f64 = 2.0;
 
 /// The likely size in bytes of converting `input` (with `facts`) with `preset`, or None when there
-/// is no good guess (PDFs, custom commands). A target size is the estimate, once it is known to fit.
+/// is no good guess (PDFs, custom commands, a video of unknown length). A fit to size is what its
+/// bitrates fill, the target at most, once the target is known to be enough.
 /// Sound at a bitrate is bitrate times length; an image is converted; a video is converted at three
 /// short samples and scaled to its length. Encoders run on the CPU, whatever the GPU setting.
 pub fn estimate(
@@ -34,8 +35,10 @@ pub fn estimate(
         (None, duration) => (0.0, duration.unwrap_or(0.0)),
     };
     if fit::wanted(preset) {
-        fit::for_file(preset, facts, length)?;
-        return Ok(Some(s.target_size));
+        let fit = fit::for_file(preset, facts, length)?;
+        // The streams take all but the container's share, as the fit planned.
+        let filled = f64::from(fit.video_kbps + fit.audio_kbps) * 125.0 * length / fit::SAFETY;
+        return Ok(Some((filled as u64).min(s.target_size)));
     }
     match preset.output {
         OutputType::Mp3 | OutputType::Aac | OutputType::Ogg => {
@@ -49,8 +52,16 @@ pub fn estimate(
         | OutputType::Jpg
         | OutputType::Png
         | OutputType::Webp => converted(ffmpeg, preset, input, cancel).map(Some),
-        // A still image made into a gif, or a short clip: converted whole.
-        _ if facts.duration.is_none() => converted(ffmpeg, preset, input, cancel).map(Some),
+        // A still image made into a gif is converted whole; converting a stream of unknown length
+        // could take as long as the conversion itself.
+        _ if facts.duration.is_none() => {
+            if is_image(input) {
+                converted(ffmpeg, preset, input, cancel).map(Some)
+            } else {
+                Ok(None)
+            }
+        }
+        // A short clip: converted whole.
         _ if length <= SAMPLE_SECONDS * SAMPLE_AT.len() as f64 => {
             sampled(ffmpeg, preset, input, &[Trim { start, length }], cancel).map(Some)
         }
@@ -101,19 +112,28 @@ fn sampled(
     in_private_folder(|folder| {
         let mut total = 0;
         for (index, &part) in parts.iter().enumerate() {
-            let output: PathBuf =
-                folder.join(format!("sample {index}.{}", preset.output.extension()));
+            // A folder each: the passes of a gif leave a palette named after the input.
+            let own = folder.join(index.to_string());
+            fs::create_dir(&own)?;
+            let output: PathBuf = own.join(format!("sample.{}", preset.output.extension()));
             let extra = Extra {
                 trim: Some(part),
                 fit: None,
             };
-            for pass in ffmpeg::passes(preset, input, &output, folder, HwAccel::Off, extra)? {
+            for pass in ffmpeg::passes(preset, input, &output, &own, HwAccel::Off, extra)? {
                 job::run_pass(ffmpeg, &pass, None, cancel, |_| {})?;
             }
             total += fs::metadata(&output)?.len();
         }
         Ok(total)
     })
+}
+
+fn is_image(input: &Path) -> bool {
+    input
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| images::IMAGE_INPUTS.contains(&ext.to_lowercase().as_str()))
 }
 
 fn in_private_folder<T>(work: impl FnOnce(&Path) -> Result<T, Error>) -> Result<T, Error> {
@@ -199,7 +219,34 @@ mod tests {
     fn fit_estimate_is_the_target() {
         let mut mp4 = recipe(OutputType::Mp4);
         mp4.settings.target_size = 5_000_000;
-        assert_eq!(guess(&mp4, &video(40.0), None).unwrap(), Some(5_000_000));
+        let bytes = guess(&mp4, &video(40.0), None).unwrap().unwrap();
+        // The bitrates are whole kilobits, so the estimate lands a little under.
+        assert!((4_990_000..=5_000_000).contains(&bytes), "{bytes}");
+    }
+
+    #[test]
+    fn a_video_of_unknown_length_has_no_estimate() {
+        let stream = Facts {
+            duration: None,
+            ..video(0.0)
+        };
+        assert_eq!(
+            guess(&recipe(OutputType::Mp4), &stream, None).unwrap(),
+            None
+        );
+    }
+
+    #[test]
+    fn a_fit_estimate_of_a_small_source_is_its_capped_size() {
+        let mut mp4 = recipe(OutputType::Mp4);
+        mp4.settings.target_size = 25_000_000;
+        let small = Facts {
+            audio_codec: None,
+            bitrate_kbps: Some(1600),
+            ..video(10.0)
+        };
+        let bytes = guess(&mp4, &small, None).unwrap().unwrap();
+        assert!(bytes < 2_500_000, "{bytes}");
     }
 
     #[test]

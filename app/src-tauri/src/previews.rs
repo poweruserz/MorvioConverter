@@ -105,10 +105,18 @@ fn picture(app: &AppHandle, path: &Path, at: Option<f64>, width: u32) -> Result<
     if facts.width.is_none() {
         return Ok(String::new());
     }
-    let at = at.unwrap_or_else(|| facts.duration.unwrap_or(0.0) / 2.0);
-    media::frame(&ffmpeg_exe(), path, at, width)
-        .map(|jpeg| data_url(&jpeg))
-        .map_err(|e| e.to_string())
+    // A time asked for is the playhead, where a trim would cut: that very frame. Otherwise the
+    // keyframe nearest the middle stands for the whole file.
+    let jpeg = match at {
+        Some(at) => media::exact_frame(&ffmpeg_exe(), path, at, width),
+        None => media::frame(
+            &ffmpeg_exe(),
+            path,
+            facts.duration.unwrap_or(0.0) / 2.0,
+            width,
+        ),
+    };
+    jpeg.map(|jpeg| data_url(&jpeg)).map_err(|e| e.to_string())
 }
 
 #[tauri::command]

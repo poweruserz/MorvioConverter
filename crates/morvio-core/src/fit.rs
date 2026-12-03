@@ -38,7 +38,8 @@ pub fn wanted(preset: &Preset) -> bool {
 }
 
 /// The bitrates that fit `length` seconds of a file with `facts` into the target of `preset`:
-/// the picture if the format keeps one, and the sound at the recipe's bitrate if it is kept.
+/// the picture if the format keeps one, and the sound at the recipe's bitrate if it is kept. The
+/// picture never gets more than the whole source had, so a small file is not inflated to the target.
 pub fn for_file(preset: &Preset, facts: &Facts, length: f64) -> Result<Fit, Error> {
     let s = &preset.settings;
     let video_output = matches!(
@@ -48,7 +49,11 @@ pub fn for_file(preset: &Preset, facts: &Facts, length: f64) -> Result<Fit, Erro
     let has_video = video_output && facts.video_codec.is_some();
     let sound = facts.audio_codec.is_some() && (!video_output || s.enable_audio);
     let audio_kbps = sound.then(|| u32::try_from(s.audio_bitrate).unwrap_or(0));
-    bitrates(s.target_size, length, has_video, audio_kbps)
+    let mut fit = bitrates(s.target_size, length, has_video, audio_kbps)?;
+    if let Some(source_kbps) = facts.bitrate_kbps {
+        fit.video_kbps = fit.video_kbps.min(source_kbps.max(MIN_VIDEO_KBPS));
+    }
+    Ok(fit)
 }
 
 /// The bitrates that fit `duration` seconds into `target_bytes`. A video gets what the sound at
@@ -95,6 +100,24 @@ pub fn bitrates(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_small_source_is_not_inflated() {
+        let mut mp4 = crate::preset::defaults()
+            .unwrap()
+            .into_iter()
+            .find(|p| p.output == OutputType::Mp4)
+            .unwrap();
+        mp4.settings.target_size = 25_000_000;
+        let clip = Facts {
+            duration: Some(10.0),
+            video_codec: Some("h264".to_owned()),
+            bitrate_kbps: Some(1600),
+            ..Facts::default()
+        };
+        let fit = for_file(&mp4, &clip, 10.0).unwrap();
+        assert!(fit.video_kbps <= 1600, "{fit:?}");
+    }
 
     #[test]
     fn video_gets_what_is_left_after_the_sound() {
