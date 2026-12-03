@@ -76,7 +76,13 @@
     "FactChannels": "{0} channels",
     "PageCount": "{0} pages",
     "PageCountOne": "{0} page",
-    "Timeline": "Timeline"
+    "Timeline": "Timeline",
+    "ThisFile": "This file",
+    "TrimTitle": "Trim",
+    "TrimStart": "Start",
+    "TrimEnd": "End",
+    "TrimClear": "Keep the whole file",
+    "TrimHandle": "Drag to trim. I and O set the start and end at the playhead."
   },
   "ar-EG": {
     "NavConvert": "تحويل",
@@ -1623,7 +1629,13 @@
     "FactChannels": "{0} kanal",
     "PageCount": "{0} sayfa",
     "PageCountOne": "{0} sayfa",
-    "Timeline": "Zaman çizelgesi"
+    "Timeline": "Zaman çizelgesi",
+    "ThisFile": "Bu dosya",
+    "TrimTitle": "Kırpma",
+    "TrimStart": "Başlangıç",
+    "TrimEnd": "Bitiş",
+    "TrimClear": "Dosyanın tamamını kullan",
+    "TrimHandle": "Kırpmak için sürükleyin. I ve O başlangıcı ve bitişi oynatma çizgisine koyar."
   },
   "ur": {
     "NavConvert": "تبدیل کریں",

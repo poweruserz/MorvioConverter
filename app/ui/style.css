@@ -167,7 +167,7 @@ input.switch:checked::after { inset-inline-start: 17px; background: var(--accent
 .recipe .column-head { background: var(--panel); }
 .recipe-picker { max-width: 160px; font-weight: 600; }
 .recipe-none { font-size: 12px; text-align: end; }
-.recipe-body { flex: 1; display: grid; align-content: start; gap: 8px; padding: 4px 12px 12px; }
+.recipe-body { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 8px; padding: 4px 12px 12px; }
 .steps { display: grid; gap: 8px; list-style: none; }
 .step { position: relative; border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--raised); }
 .step.open { border-color: var(--accent); }
@@ -251,6 +251,14 @@ input.switch:checked::after { inset-inline-start: 17px; background: var(--accent
 .strip { display: flex; height: 44px; overflow: hidden; border-radius: var(--r-thumb); background: var(--raised); }
 .strip img { flex: 1; min-width: 0; height: 100%; object-fit: cover; pointer-events: none; }
 .timeline .wave { height: 40px; border-radius: var(--r-thumb); background: var(--wave-bg); }
+.tracks { position: relative; display: grid; gap: 4px; }
+.trim-layer { position: absolute; inset: 0; pointer-events: none; }
+.trim-layer .shade { position: absolute; top: 0; bottom: 0; left: 0; background: rgb(0 0 0 / 0.6); }
+.trim-layer .shade.after { right: 0; }
+.trim-layer .range { position: absolute; top: 0; bottom: 0; box-sizing: border-box; border-block: 2px solid var(--accent); }
+/* The handles sit inside the kept part, the in handle after its edge and the out handle before. */
+.trim-layer .handle { position: absolute; top: 0; bottom: 0; width: 10px; border-radius: 3px; background: linear-gradient(var(--accent-ink), var(--accent-ink)) center / 2px 40% no-repeat, var(--accent); pointer-events: auto; cursor: ew-resize; touch-action: none; }
+.trim-layer .handle.out { margin-left: -10px; }
 .playhead { position: absolute; top: 14px; bottom: 0; width: 2px; margin-left: -1px; background: var(--text); pointer-events: none; }
 .playhead i { position: absolute; top: -2px; left: -5px; width: 12px; height: 8px; background: var(--text); clip-path: polygon(0 0, 100% 0, 50% 100%); }
 .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -259,3 +267,11 @@ input.switch:checked::after { inset-inline-start: 17px; background: var(--accent
 .compare dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0; }
 .compare dt { color: var(--muted); }
 .compare dd { margin: 0; font-weight: 600; text-align: end; }
+
+/* Recipe column: the selected file's own trim */
+.this-file { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--accent); border-radius: var(--r-panel); }
+.trim-head { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+.trim-head h3 { font-size: 13px; font-weight: 700; }
+.trim-head .muted { margin-inline-end: auto; font-size: 12px; }
+.trim-row { display: flex; align-items: center; gap: 6px; }
+.trim-row .time { flex: 1; width: 0; padding: 4px 6px; text-align: center; }

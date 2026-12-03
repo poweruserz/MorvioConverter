@@ -1,11 +1,12 @@
 // The recipe column: what happens to the selected files, step by step, and the Convert button.
 // Edits change the selected files' own copies of the recipe; Save recipe writes one back.
 
-import { element } from './dom.js';
+import { element, iconButton } from './dom.js';
 import { defaultsOf, stepEditor, stepList, summaryText } from './editors.js';
-import { t } from './i18n.js';
+import { currentLocale, t } from './i18n.js';
 import { data, save } from './store.js';
 import * as studio from './studio.js';
+import { formatTime, parseTime } from './timecode.js';
 
 const column = document.getElementById('recipe');
 let open = null;
@@ -90,6 +91,34 @@ function footer(recipe, locked) {
   return element('footer', { className: 'recipe-foot' }, ...parts);
 }
 
+/** A typed time of the trim; text that is not a time puts the old one back. */
+function timeField(labelKey, seconds, change, locked) {
+  const input = element('input', { className: 'time', value: formatTime(seconds, currentLocale()), ariaLabel: t(labelKey), title: t(labelKey), spellcheck: false, disabled: locked });
+  input.addEventListener('change', () => {
+    const at = parseTime(input.value, currentLocale());
+    if (at === null) input.value = formatTime(seconds, currentLocale());
+    else change(at);
+  });
+  return input;
+}
+
+/** The selected file's own changes: its trim, with its start and end to type and a button to drop it. */
+function thisFile(file) {
+  const { start, length } = file.trim;
+  const end = start + length;
+  const locked = Boolean(file.job);
+  const head = element('div', { className: 'trim-head' }, element('h3', { textContent: t('TrimTitle') }), element('span', { className: 'muted', textContent: t('ThisFile') }));
+  if (!locked) head.append(iconButton('x', t('TrimClear'), () => studio.setTrim(file, null), { iconOnly: true, className: 'ghost' }));
+  const row = element(
+    'div',
+    { className: 'trim-row' },
+    timeField('TrimStart', start, (at) => studio.setTrim(file, at, end), locked),
+    element('span', { className: 'muted', textContent: '–' }),
+    timeField('TrimEnd', end, (at) => studio.setTrim(file, start, at), locked),
+  );
+  return element('section', { className: 'this-file' }, head, row);
+}
+
 /** Redraws the column. */
 export function render() {
   const files = studio.selected();
@@ -99,6 +128,7 @@ export function render() {
   const head = element('header', { className: 'column-head' }, element('h2', { textContent: t('RecipeTitle') }));
   if (shown) head.append(picker(files));
   const body = element('div', { className: 'recipe-body' });
+  if (files.length === 1 && shown.trim && studio.canTrim(shown)) body.append(thisFile(shown));
   if (recipe) body.append(...stepList(recipe, { apply, open, toggle, redraw: render, locked }));
   column.replaceChildren(head, body, footer(recipe, locked));
 }
@@ -107,6 +137,14 @@ studio.events.addEventListener('files', render);
 studio.events.addEventListener('select', () => {
   open = null;
   render();
+});
+studio.events.addEventListener('trim', (event) => {
+  if (!studio.selection.has(event.detail)) return;
+  // While a handle is dragged only the trim line changes.
+  const line = column.querySelector('.this-file');
+  const file = studio.byId(event.detail);
+  if (line && file.trim) line.replaceWith(thisFile(file));
+  else render();
 });
 studio.events.addEventListener('file', (event) => {
   // A converting file's progress changes nothing here; a new recipe does.

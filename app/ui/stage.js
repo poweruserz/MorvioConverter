@@ -42,11 +42,11 @@ function factRows(file) {
   const facts = file.facts ?? {};
   const rows = [];
   if (facts.width) rows.push(['FactPicture', `${facts.width} × ${facts.height}`]);
-  if (facts.duration) rows.push(['FactDuration', formatTick(facts.duration)]);
+  if (facts.duration) rows.push(['FactDuration', formatTick(facts.duration), file.trim && formatTick(file.trim.length)]);
   if (facts.pages) rows.push(['FactPages', String(facts.pages)]);
   if (facts.audio_codec) rows.push(['FactSound', `${codecName(facts.audio_codec)}, ${channels(facts.audio_channels)}`]);
   // The result's size is unknown until it is estimated or made.
-  return [...rows.map(([key, value]) => [key, value, value]), ['FactSize', formatSize(file.size), '—']];
+  return [...rows.map(([key, value, result]) => [key, value, result || value]), ['FactSize', formatSize(file.size), '—']];
 }
 
 function compare(file) {
@@ -128,25 +128,92 @@ function sharpen() {
   }, 150);
 }
 
+/**
+ * Calls `move` with each pointer move from a press on `target` until it is let go. The pointer is
+ * captured so the drag goes on outside the element, but a failed capture does not stop it.
+ */
+function onDrag(target, move, end) {
+  let dragging = false;
+  target.addEventListener('pointerdown', (event) => {
+    // A press on a handle is not one on the timeline under it.
+    event.stopPropagation();
+    dragging = true;
+    target.setPointerCapture(event.pointerId);
+    move(event);
+  });
+  target.addEventListener('pointermove', (event) => dragging && move(event));
+  const stop = () => {
+    if (!dragging) return;
+    dragging = false;
+    end();
+  };
+  target.addEventListener('pointerup', stop);
+  target.addEventListener('pointercancel', stop);
+}
+
+/** The seconds under the pointer on the timeline. */
+function atPointer(event) {
+  const rect = view.parts.timeline.getBoundingClientRect();
+  return ((event.clientX - rect.left) / rect.width) * duration();
+}
+
+/** The kept part of the file on the stage, in seconds: its trim, or all of it. */
+function bounds() {
+  const trim = view.file.trim;
+  return trim ? [trim.start, trim.start + trim.length] : [0, duration()];
+}
+
+/** The trim over the tracks: the parts cut off shaded, and a handle at each end to drag. */
+function trimLayer(file) {
+  const before = element('div', { className: 'shade' });
+  const after = element('div', { className: 'shade after' });
+  const range = element('div', { className: 'range' });
+  const handles = ['in', 'out'].map((side) => element('div', { className: `handle ${side}`, title: t('TrimHandle') }));
+  handles.forEach((handle, index) => {
+    const move = (event) => {
+      const [start, end] = bounds();
+      const at = atPointer(event);
+      if (index === 0) studio.setTrim(file, Math.min(at, end - 0.1), end);
+      else studio.setTrim(file, start, Math.max(at, start + 0.1));
+      // The picture shows the frame the cut is at.
+      seek(bounds()[index]);
+    };
+    onDrag(handle, (event) => event.type === 'pointermove' && move(event), sharpen);
+  });
+  view.parts.trim = { before, after, range, handles };
+  return element('div', { className: 'trim-layer' }, before, range, after, ...handles);
+}
+
+function showTrim() {
+  const parts = view.parts.trim;
+  if (!parts) return;
+  const [start, end] = bounds();
+  const share = (seconds) => `${(seconds / Math.max(duration(), 0.001)) * 100}%`;
+  parts.before.style.width = share(start);
+  parts.after.style.left = share(end);
+  parts.range.style.left = share(start);
+  parts.range.style.width = share(end - start);
+  parts.range.hidden = !view.file.trim;
+  parts.handles[0].style.left = share(start);
+  parts.handles[1].style.left = share(end);
+  for (const handle of parts.handles) handle.hidden = Boolean(view.file.job);
+}
+
 function timeline(file) {
   const playhead = element('div', { className: 'playhead' }, element('i'));
-  const box = element('div', { className: 'timeline', dir: 'ltr', tabIndex: 0, role: 'slider', ariaLabel: t('Timeline'), ariaValueMin: '0', ariaValueMax: String(duration()) }, ruler(duration()));
-  if (file.facts.video_codec) box.append(element('div', { className: 'strip' }));
-  if (file.facts.audio_codec) box.append(element('canvas', { className: 'wave' }));
-  box.append(playhead);
-  const atPointer = (event) => {
-    const rect = box.getBoundingClientRect();
-    return ((event.clientX - rect.left) / rect.width) * duration();
-  };
-  box.addEventListener('pointerdown', (event) => {
-    box.setPointerCapture(event.pointerId);
-    seek(atPointer(event));
-  });
-  box.addEventListener('pointermove', (event) => {
-    if (box.hasPointerCapture(event.pointerId)) seek(atPointer(event));
-  });
-  box.addEventListener('pointerup', sharpen);
+  const tracks = element('div', { className: 'tracks' });
+  if (file.facts.video_codec) tracks.append(element('div', { className: 'strip' }));
+  if (file.facts.audio_codec) tracks.append(element('canvas', { className: 'wave' }));
+  if (studio.canTrim(file)) tracks.append(trimLayer(file));
+  const box = element('div', { className: 'timeline', dir: 'ltr', tabIndex: 0, role: 'slider', ariaLabel: t('Timeline'), ariaValueMin: '0', ariaValueMax: String(duration()) }, ruler(duration()), tracks, playhead);
+  onDrag(box, (event) => seek(atPointer(event)), sharpen);
   box.addEventListener('keydown', (event) => {
+    if (!event.ctrlKey && !event.metaKey && !event.altKey) {
+      // I and O set the trim's start and end at the playhead (ı and İ on a Turkish keyboard).
+      const [start, end] = bounds();
+      if (/^[iıIİ]$/.test(event.key)) return studio.setTrim(file, view.at, end);
+      if (/^[oO]$/.test(event.key)) return studio.setTrim(file, start, view.at);
+    }
     const step = event.shiftKey ? 10 : 1;
     const to = { ArrowLeft: view.at - step, ArrowRight: view.at + step, Home: 0, End: duration() }[event.key];
     if (to === undefined) return;
@@ -242,9 +309,13 @@ export function render() {
     parts.push(element('div', { className: 'clock-line' }, view.parts.clock, element('span', { className: 'muted', textContent: ` / ${time(facts.duration)}` })));
     parts.push(timeline(file));
   }
-  if (facts) parts.push(compare(file));
+  if (facts) {
+    view.parts.compare = compare(file);
+    parts.push(view.parts.compare);
+  }
   column.replaceChildren(...parts);
   if (view.parts.timeline) seek(view.at);
+  showTrim();
   fillStrip();
   fillWave();
   load(view);
@@ -252,6 +323,13 @@ export function render() {
 
 studio.events.addEventListener('files', render);
 studio.events.addEventListener('select', render);
+studio.events.addEventListener('trim', (event) => {
+  if (view?.file.id !== event.detail) return;
+  showTrim();
+  const table = compare(view.file);
+  view.parts.compare?.replaceWith(table);
+  view.parts.compare = table;
+});
 studio.events.addEventListener('preview', (event) => {
   if (view?.file.id !== event.detail) return;
   // The facts decide what the stage shows; the thumbnail only stands in until a sharp picture comes.

@@ -6,6 +6,7 @@ import { t } from './i18n.js';
 import { events as store, savedPresets } from './store.js';
 import { limit } from './scheduler.js';
 import { defaultRecipe, groupOf } from './studio-pure.js';
+import { clampTrim } from './timecode.js';
 
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
@@ -22,7 +23,8 @@ export const files = [];
 export const selection = new Set();
 /**
  * `files` when files come or go, `select` when the selection changes, `file` (detail: id) when one
- * changes, `preview` (detail: id) when its facts or thumbnail arrive.
+ * changes, `preview` (detail: id) when its facts or thumbnail arrive, `trim` (detail: id) when its
+ * trim changes.
  */
 export const events = new EventTarget();
 
@@ -139,13 +141,23 @@ export function edited(ids) {
   }
 }
 
+/** Whether `file` has a trim to show: it has a length and its recipe is not a custom command. */
+export const canTrim = (file) => Boolean(file?.facts?.duration && !file.recipe?.settings.enable_ffmpeg_custom_command);
+
+/** Converts only `start` to `end` seconds of a waiting `file`; a null `start` keeps it all. */
+export function setTrim(file, start, end) {
+  if (!canTrim(file) || file.job) return;
+  file.trim = start === null ? null : clampTrim(start, end, file.facts.duration);
+  emit('trim', file.id);
+}
+
 /** Converts every waiting file with its own recipe. */
 export async function convertAll() {
   const ready = waiting();
   if (!ready.length) return;
   for (const file of ready) file.starting = true;
   emit('files');
-  await invoke('convert', { files: ready.map((file) => ({ path: file.path, preset: file.recipe })) });
+  await invoke('convert', { files: ready.map((file) => ({ path: file.path, preset: file.recipe, trim: canTrim(file) ? file.trim : null })) });
   // Events may have arrived before the answer, or not yet: the list settles which file is which.
   for (const job of await invoke('jobs')) onJob(job);
 }
