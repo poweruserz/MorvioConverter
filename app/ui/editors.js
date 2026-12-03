@@ -3,7 +3,7 @@
 
 import { element, icon, iconButton } from './dom.js';
 import { formatSize, t } from './i18n.js';
-import { addable, addStep, clearStep, FIELDS, fieldsOf, stepsOf, summary } from './steps.js';
+import { addable, addStep, clearStep, FIELDS, fieldsOf, isVideo, stepsOf, summary } from './steps.js';
 import { data } from './store.js';
 
 const NAMES = { resize: 'StepResize', rotate: 'StepRotate', format: 'StepFormat', sound: 'StepSound', fit: 'StepFit', custom: 'StepCustom' };
@@ -62,6 +62,28 @@ function control(key, recipe, { apply, refresh, redraw }) {
   return field(spec.label, element('span', { className: 'slider' }, slider, output), spec.title);
 }
 
+const HEIGHTS = [2160, 1440, 1080, 720, 480];
+
+/** How a video is resized: by the percentage below, or to fit within a height, which replaces it. */
+function sizeMode(recipe, { apply, redraw }) {
+  const select = element(
+    'select',
+    {},
+    element('option', { value: 0, textContent: t('ResizeByPercent') }),
+    ...HEIGHTS.map((height) => element('option', { value: height, textContent: t('ResizeFitHeight', height) })),
+  );
+  select.value = recipe.settings.video_max_height ?? 0;
+  select.addEventListener('change', () => {
+    const height = Number(select.value);
+    apply((each) => {
+      if (height) each.settings.video_max_height = height;
+      else delete each.settings.video_max_height;
+    });
+    redraw();
+  });
+  return field('ResizeMode', select);
+}
+
 /** The controls of `step`. `refresh()` runs after each edit; `redraw()` when other controls depend on it. */
 export function stepEditor(step, recipe, { apply, refresh, redraw, locked }) {
   const box = element('div', { className: 'step-editor' });
@@ -73,7 +95,11 @@ export function stepEditor(step, recipe, { apply, refresh, redraw, locked }) {
     });
     box.append(field('FileNameTemplate', input, 'OutputFilePathTemplateHelp'));
   } else {
-    box.append(...fieldsOf(step, defaultsOf(recipe)).map((key) => control(key, recipe, { apply, refresh, redraw })));
+    const fitting = step === 'resize' && isVideo(recipe.output);
+    if (fitting) box.append(sizeMode(recipe, { apply, redraw }));
+    if (!(fitting && recipe.settings.video_max_height > 0)) {
+      box.append(...fieldsOf(step, defaultsOf(recipe)).map((key) => control(key, recipe, { apply, refresh, redraw })));
+    }
   }
   if (locked) for (const input of box.querySelectorAll('input, select')) input.disabled = true;
   return box;

@@ -4,7 +4,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Instant;
 
-use morvio_core::{ffmpeg, media};
+use morvio_core::ffmpeg::{Extra, HwAccel};
+use morvio_core::{OutputType, ffmpeg, media, preset};
 
 /// A fresh folder for one test, removed when dropped.
 struct Folder(PathBuf);
@@ -131,4 +132,84 @@ fn still_of_a_png_is_a_jpeg_of_the_given_width() {
     let image =
         image::load_from_memory_with_format(&jpeg, image::ImageFormat::Jpeg).expect("a JPEG");
     assert_eq!((image.width(), image.height()), (160, 120));
+}
+
+/// Converts `input` to an mp4 that fits within `max_height`, with the passes the app would run.
+fn mp4_within(folder: &Folder, input: &Path, max_height: i32) -> PathBuf {
+    let mut mp4 = preset::defaults()
+        .unwrap()
+        .into_iter()
+        .find(|p| p.output == OutputType::Mp4)
+        .unwrap();
+    mp4.settings.video_max_height = max_height;
+    let output = folder.0.join(format!("within {max_height}.mp4"));
+    for pass in ffmpeg::passes(
+        &mp4,
+        input,
+        &output,
+        &folder.0,
+        HwAccel::Off,
+        Extra::default(),
+    )
+    .unwrap()
+    {
+        let run = Command::new(ffmpeg_exe())
+            .args(&pass.args)
+            .output()
+            .expect("ffmpeg runs");
+        assert!(
+            run.status.success(),
+            "{}",
+            String::from_utf8_lossy(&run.stderr)
+        );
+    }
+    output
+}
+
+#[test]
+fn max_height_shrinks_a_taller_video() {
+    let folder = Folder::new("max-height");
+    let video = folder.0.join("Tatil 2026.mov");
+    make(
+        &video,
+        &["-f", "lavfi", "-i", "testsrc=s=1280x720:r=10:d=1"],
+    );
+    let facts = media::facts(&ffmpeg_exe(), &mp4_within(&folder, &video, 480)).unwrap();
+    assert_eq!(facts.height, Some(480));
+    let width = facts.width.unwrap();
+    assert!(
+        width.abs_diff(853) <= 1 && width.is_multiple_of(2),
+        "{width}"
+    );
+}
+
+#[test]
+fn max_height_never_enlarges() {
+    let folder = Folder::new("max-height-small");
+    let video = folder.0.join("Tatil 2026.mov");
+    make(
+        &video,
+        &["-f", "lavfi", "-i", "testsrc=s=1280x720:r=10:d=1"],
+    );
+    let facts = media::facts(&ffmpeg_exe(), &mp4_within(&folder, &video, 1080)).unwrap();
+    assert_eq!((facts.width, facts.height), (Some(1280), Some(720)));
+}
+
+#[test]
+fn max_height_keeps_an_odd_height_even() {
+    let folder = Folder::new("max-height-odd");
+    let video = folder.0.join("Ekran kaydı.mov");
+    make(
+        &video,
+        &[
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=s=641x361:r=10:d=1",
+            "-c:v",
+            "mpeg4",
+        ],
+    );
+    let facts = media::facts(&ffmpeg_exe(), &mp4_within(&folder, &video, 1080)).unwrap();
+    assert_eq!(facts.height, Some(360));
 }

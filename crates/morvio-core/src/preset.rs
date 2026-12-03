@@ -139,6 +139,17 @@ pub struct Settings {
     pub enable_audio: bool,
     pub enable_video: bool,
     pub enable_ffmpeg_custom_command: bool,
+    /// Not in the C# app: a video taller than this many pixels is shrunk to it; 0 keeps the scale.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub video_max_height: i32,
+    /// Not in the C# app: the size in bytes the output must fit in; 0 for any size.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub target_size: u64,
+}
+
+/// New settings are left out when unset, so presets saved before them read and write the same.
+fn is_zero<T: Default + PartialEq>(value: &T) -> bool {
+    *value == T::default()
 }
 
 /// A named conversion: which inputs it takes, what it outputs and with which settings.
@@ -246,6 +257,21 @@ pub fn find<'a>(presets: &'a [Preset], name: &str) -> Option<&'a Preset> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn saved_presets_do_not_gain_zero_fields() {
+        let toml = to_toml(&defaults().unwrap()[..1]).unwrap();
+        assert!(!toml.contains("video_max_height"), "{toml}");
+        assert!(!toml.contains("target_size"), "{toml}");
+    }
+
+    #[test]
+    fn a_max_height_is_saved_when_set() {
+        let mut presets = defaults().unwrap();
+        presets[0].settings.video_max_height = 720;
+        let toml = to_toml(&presets[..1]).unwrap();
+        assert_eq!(parse(&toml).unwrap()[0].settings.video_max_height, 720);
+    }
 
     #[test]
     fn default_presets_parse() {

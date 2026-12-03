@@ -82,7 +82,9 @@
     "TrimStart": "Start",
     "TrimEnd": "End",
     "TrimClear": "Keep the whole file",
-    "TrimHandle": "Drag to trim. I and O set the start and end at the playhead."
+    "TrimHandle": "Drag to trim. I and O set the start and end at the playhead.",
+    "ResizeMode": "Size",
+    "ResizeByPercent": "A percentage of the original"
   },
   "ar-EG": {
     "NavConvert": "تحويل",
@@ -1635,7 +1637,9 @@
     "TrimStart": "Başlangıç",
     "TrimEnd": "Bitiş",
     "TrimClear": "Dosyanın tamamını kullan",
-    "TrimHandle": "Kırpmak için sürükleyin. I ve O başlangıcı ve bitişi oynatma çizgisine koyar."
+    "TrimHandle": "Kırpmak için sürükleyin. I ve O başlangıcı ve bitişi oynatma çizgisine koyar.",
+    "ResizeMode": "Boyut",
+    "ResizeByPercent": "Orijinalin yüzdesi"
   },
   "ur": {
     "NavConvert": "تبدیل کریں",

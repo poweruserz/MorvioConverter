@@ -374,7 +374,15 @@ fn transform_args(output: OutputType, s: &Settings, hw: HwAccel) -> String {
     let scale = dotnet_format(s.video_scale);
     let mut filters = Vec::new();
 
-    if h264 {
+    if s.video_max_height > 0 {
+        // Not in the C# app: the width keeps the aspect, both sides stay even (H.264 needs it), and
+        // a smaller video is not enlarged.
+        let size = format!("-2:'trunc(min(ih,{})/2)*2'", s.video_max_height);
+        filters.push(match (h264, hw) {
+            (true, HwAccel::Cuda) => format!("scale_cuda={size}:format=yuv420p"),
+            _ => format!("scale={size}"),
+        });
+    } else if h264 {
         // H.264 needs even frame sizes.
         filters.push(match hw {
             HwAccel::Cuda => {
