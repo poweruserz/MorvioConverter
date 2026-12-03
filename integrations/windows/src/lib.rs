@@ -5,3 +5,6 @@
 pub mod launch;
 pub mod menu;
 pub mod recipes;
+
+#[cfg(windows)]
+mod com;
