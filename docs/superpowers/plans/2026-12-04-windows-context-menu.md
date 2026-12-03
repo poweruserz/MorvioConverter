@@ -50,11 +50,12 @@
 #[test]
 fn a_file_list_adds_its_paths_and_is_deleted() {
     let list = std::env::temp_dir().join(format!("morvio-list-{}.txt", std::process::id()));
-    std::fs::write(&list, "C:/a b/çiçek.mp4\n\nC:/c.mov\n").unwrap();
+    // Relative lines keep the test the same on every system; Explorer writes absolute ones.
+    std::fs::write(&list, "a b/çiçek.mp4\n\nc.mov\n").unwrap();
     let args = ["--preset", "To Mp4", "--file-list", list.to_str().unwrap()].map(String::from);
-    let (preset, files) = launch_request(&args, Path::new("C:/"));
+    let (preset, files) = launch_request(&args, Path::new("C:/videos"));
     assert_eq!(preset.as_deref(), Some("To Mp4"));
-    assert_eq!(files, [PathBuf::from("C:/a b/çiçek.mp4"), PathBuf::from("C:/c.mov")]);
+    assert_eq!(files, [PathBuf::from("C:/videos/a b/çiçek.mp4"), PathBuf::from("C:/videos/c.mov")]);
     assert!(!list.exists());
 }
 
@@ -212,7 +213,7 @@ Expected: all tests pass; no warnings; no diff.
 ### Task 4: The COM command objects Explorer loads
 
 **Files:**
-- Create: `integrations/windows/src/com.rs`; modify `lib.rs` (`#[cfg(windows)] mod com;`), `Cargo.toml` (`[target.'cfg(windows)'.dependencies]` `windows = { version = "0.62.2", features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_LibraryLoader", "Win32_System_Ole", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging"] }`, `windows-core = "0.62.2"`; add features the code turns out to need).
+- Create: `integrations/windows/src/com.rs`; modify `lib.rs` (`#[cfg(windows)] mod com;`), `Cargo.toml` (`[target.'cfg(windows)'.dependencies]` `windows = { version = "0.62.2", features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_LibraryLoader", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging"] }`, `windows-core = "0.62.2"`; add features the code turns out to need).
 
 **Interfaces:**
 - Consumes: `recipes::{Recipe, load, user_file}`, `menu::{Node, State, tree, extensions, state, shown}`, `launch::start`.
@@ -266,7 +267,7 @@ Expected: all tests pass; no warnings; no diff.
 
 - [ ] **Step 2: Run them to see them fail** — `cargo test -p morvio-shell --locked com`; expected: compile errors.
 - [ ] **Step 3: Implement** per the Interfaces block. `GetState` and the rest call through `guard`; nothing in this module blocks or shows UI.
-- [ ] **Step 4: Run** `cargo test -p morvio-shell --locked`, clippy, fmt; expected: pass, no warnings. Then `cargo build -p morvio-shell --locked` and check `target/debug/morvio_shell.dll` exports `DllGetClassObject` and `DllCanUnloadNow` (`dumpbin /exports` or `llvm-objdump --private-headers` if available, else `rundll32`-free check via `LoadLibrary` + `GetProcAddress` in a test).
+- [ ] **Step 4: Run** `cargo test -p morvio-shell --locked`, clippy, fmt; expected: pass, no warnings. Then `cargo build -p morvio-shell --locked` succeeds; the exports themselves are proven in Task 6, where `regsvr32` fails loudly without them and Explorer loads the class.
 - [ ] **Step 5: Commit** — "Add the Explorer command objects for the Windows menu".
 
 ### Task 5: Registration for the current user
