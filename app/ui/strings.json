@@ -65,7 +65,18 @@
     "RecipeNone": "No recipe selected",
     "RecipeFolder": "Folder",
     "RecipeDetails": "Details",
-    "RecipeSteps": "Steps"
+    "RecipeSteps": "Steps",
+    "Original": "Original",
+    "Result": "Result",
+    "FactPicture": "Picture",
+    "FactDuration": "Duration",
+    "FactSize": "Size",
+    "FactPages": "Pages",
+    "FactSound": "Sound",
+    "FactChannels": "{0} channels",
+    "PageCount": "{0} pages",
+    "PageCountOne": "{0} page",
+    "Timeline": "Timeline"
   },
   "ar-EG": {
     "NavConvert": "تحويل",
@@ -1601,7 +1612,18 @@
     "RecipeNone": "Seçili tarif yok",
     "RecipeFolder": "Klasör",
     "RecipeDetails": "Ayrıntılar",
-    "RecipeSteps": "Adımlar"
+    "RecipeSteps": "Adımlar",
+    "Original": "Orijinal",
+    "Result": "Sonuç",
+    "FactPicture": "Görüntü",
+    "FactDuration": "Süre",
+    "FactSize": "Boyut",
+    "FactPages": "Sayfa",
+    "FactSound": "Ses",
+    "FactChannels": "{0} kanal",
+    "PageCount": "{0} sayfa",
+    "PageCountOne": "{0} sayfa",
+    "Timeline": "Zaman çizelgesi"
   },
   "ur": {
     "NavConvert": "تبدیل کریں",

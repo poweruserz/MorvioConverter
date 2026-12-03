@@ -6,6 +6,8 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod previews;
+
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -510,7 +512,12 @@ fn main() -> tauri::Result<()> {
             load_settings,
             open_output,
             reveal,
-            save_settings
+            save_settings,
+            previews::facts,
+            previews::thumbnail,
+            previews::preview,
+            previews::filmstrip,
+            previews::waveform
         ])
         .setup(move |app| {
             let handle = app.handle().clone();
@@ -526,6 +533,7 @@ fn main() -> tauri::Result<()> {
                 on_event(handle.clone(), Arc::clone(&jobs)),
             );
             let (presets, notice) = load_presets();
+            app.manage(previews::Previews::default());
             app.manage(AppState {
                 jobs,
                 queue,

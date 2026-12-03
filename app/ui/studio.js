@@ -4,6 +4,7 @@
 import { extensionOf, kindOf } from './formats.js';
 import { t } from './i18n.js';
 import { events as store, savedPresets } from './store.js';
+import { limit } from './scheduler.js';
 import { defaultRecipe, groupOf } from './studio-pure.js';
 
 const { invoke } = window.__TAURI__.core;
@@ -19,7 +20,10 @@ const { getCurrentWebview } = window.__TAURI__.webview;
 export const files = [];
 /** Ids of the selected files. */
 export const selection = new Set();
-/** `files` when files come or go, `select` when the selection changes, `file` (detail: id) when one changes. */
+/**
+ * `files` when files come or go, `select` when the selection changes, `file` (detail: id) when one
+ * changes, `preview` (detail: id) when its facts or thumbnail arrive.
+ */
 export const events = new EventTarget();
 
 const GROUPS = ['waiting', 'converting', 'done', 'failed'];
@@ -30,6 +34,19 @@ let nextId = 1;
 let anchor = null;
 
 const emit = (type, detail) => events.dispatchEvent(new CustomEvent(type, { detail }));
+const previewSlot = limit(3);
+
+/** Reads the file's facts and thumbnail, three files at a time; a file removed meanwhile is skipped. */
+function loadPreview(file) {
+  previewSlot(async () => {
+    if (!files.includes(file)) return;
+    file.facts = await invoke('facts', { path: file.path }).catch(() => null);
+    emit('preview', file.id);
+    if (!files.includes(file)) return;
+    file.thumb = (await invoke('thumbnail', { path: file.path }).catch(() => '')) || null;
+    emit('preview', file.id);
+  });
+}
 const readRecipes = () => (recipes = new Map(savedPresets().map((p) => [p.name, p])));
 const copyOf = (name) => (recipes.has(name) ? structuredClone(recipes.get(name)) : null);
 const outputOf = (name) => recipes.get(name)?.output;
@@ -61,6 +78,7 @@ export async function addPaths(paths) {
   }
   files.push(...added);
   emit('files');
+  added.forEach(loadPreview);
   if (added.length && !selection.size) select(added[0].id);
 }
 
@@ -148,6 +166,7 @@ function onJob(job) {
   if (isNew) {
     file = newFile(job.input, job.input_size, [], job.preset);
     files.push(file);
+    loadPreview(file);
   }
   if (file.job && file.job.revision > job.revision) return;
   const moved = groupOf(file) !== groupOf({ job });

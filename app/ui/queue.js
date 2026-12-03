@@ -3,6 +3,7 @@
 import { element, icon, iconButton } from './dom.js';
 import { fileName } from './formats.js';
 import { formatPercent, formatSize, t } from './i18n.js';
+import { formatTick } from './timecode.js';
 import * as studio from './studio.js';
 import { groupOf } from './studio-pure.js';
 
@@ -23,11 +24,20 @@ function thumb(file) {
   return box;
 }
 
+/** Size, then length or pages once known: `1,2 GB, 03:42`. */
+export function factsLine(file) {
+  const parts = [formatSize(file.size)];
+  const facts = file.facts;
+  if (facts?.duration) parts.push(formatTick(facts.duration));
+  if (facts?.pages) parts.push(t(facts.pages === 1 ? 'PageCountOne' : 'PageCount', facts.pages));
+  return parts.join(', ');
+}
+
 function metaText(file) {
   const job = file.job;
   switch (groupOf(file)) {
     case 'waiting':
-      return file.recipe ? formatSize(file.size) : t('NoPreset', `.${file.ext}`);
+      return file.recipe ? factsLine(file) : t('NoPreset', `.${file.ext}`);
     case 'converting':
       if (job.state === 'queued') return t('ConversionStateInQueue');
       return job.step === 'Reading image' ? t('ConversionStateReadIntputImage') : t('Converting', formatPercent(job.progress));
@@ -152,6 +162,7 @@ column.addEventListener('keydown', (event) => {
 
 studio.events.addEventListener('files', render);
 studio.events.addEventListener('file', (event) => refreshRow(event.detail));
+studio.events.addEventListener('preview', (event) => refreshRow(event.detail));
 studio.events.addEventListener('select', () => {
   for (const [id, item] of rows) {
     item.ariaSelected = String(studio.selection.has(id));

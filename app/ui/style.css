@@ -231,3 +231,31 @@ input.switch:checked::after { inset-inline-start: 17px; background: var(--accent
 .chip span { display: block; padding: 2px 9px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 12px; }
 .chip input:checked + span { border-color: var(--accent); background: rgb(255 181 71 / 0.12); color: var(--text); }
 .chip input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Stage: preview, timeline and the comparison */
+.studio > .stage { display: flex; flex-direction: column; gap: 12px; }
+.stage-head { display: flex; align-items: center; gap: 12px; }
+.preview { position: relative; display: grid; place-items: center; flex: none; aspect-ratio: 16 / 9; max-height: 48vh; overflow: hidden; border-radius: var(--r-panel); background: #121116; }
+.preview img { width: 100%; height: 100%; object-fit: contain; }
+.preview-badge { color: var(--muted); font-size: 28px; font-weight: 800; letter-spacing: 0.04em; }
+.preview.sound { background: var(--wave-bg); }
+.wave { display: block; width: 100%; color: var(--wave); }
+.big-wave { height: 70%; }
+.clock-line { display: flex; align-items: baseline; gap: 6px; margin-top: 2px; }
+.clock { font-size: 26px; font-weight: 700; letter-spacing: -0.01em; }
+.timeline { position: relative; display: grid; gap: 4px; padding-top: 2px; outline-offset: 4px; touch-action: none; user-select: none; cursor: pointer; }
+.ruler { position: relative; height: 16px; color: var(--muted); font-size: 11px; }
+.ruler span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+.ruler span:first-child { transform: none; }
+.ruler span.last { transform: translateX(-100%); }
+.strip { display: flex; height: 44px; overflow: hidden; border-radius: var(--r-thumb); background: var(--raised); }
+.strip img { flex: 1; min-width: 0; height: 100%; object-fit: cover; pointer-events: none; }
+.timeline .wave { height: 40px; border-radius: var(--r-thumb); background: var(--wave-bg); }
+.playhead { position: absolute; top: 14px; bottom: 0; width: 2px; margin-left: -1px; background: var(--text); pointer-events: none; }
+.playhead i { position: absolute; top: -2px; left: -5px; width: 12px; height: 8px; background: var(--text); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.compare-side { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-panel); }
+.compare h3 { margin-bottom: 6px; font-size: 13px; font-weight: 700; }
+.compare dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0; }
+.compare dt { color: var(--muted); }
+.compare dd { margin: 0; font-weight: 600; text-align: end; }

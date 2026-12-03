@@ -346,7 +346,7 @@ pub fn filmstrip(
 /// The first keyframe from `at` seconds on, as a JPEG `width` pixels wide. A video whose next
 /// keyframe is past its end, such as a short clip with one at the start, is decoded in full up
 /// to `at` instead.
-fn frame(ffmpeg: &Path, input: &Path, at: f64, width: u32) -> Result<Vec<u8>, Error> {
+pub fn frame(ffmpeg: &Path, input: &Path, at: f64, width: u32) -> Result<Vec<u8>, Error> {
     for keyframes_only in [true, false] {
         let mut args: Vec<OsString> = Vec::new();
         if keyframes_only {

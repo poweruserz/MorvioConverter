@@ -3147,6 +3147,7 @@ dependencies = [
 name = "morvio-app"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "morvio-core",
  "serde",
  "tauri",
