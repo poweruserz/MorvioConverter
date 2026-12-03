@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use anyhow::{Context, bail};
 use clap::{Parser, Subcommand, ValueEnum};
 use morvio_core::ffmpeg::HwAccel;
-use morvio_core::{Preset, job, preset};
+use morvio_core::{Preset, import, job, preset};
 
 #[derive(Parser)]
 #[command(
@@ -40,6 +40,11 @@ enum Command {
         #[arg(short, long)]
         jobs: Option<usize>,
     },
+    /// Import your presets from Morvio Converter for Windows
+    ImportSettings {
+        /// Its settings file [default: %LocalAppData%\MorvioConverter\Settings.user.xml]
+        file: Option<PathBuf>,
+    },
     /// List the presets
     Presets {
         /// Only presets that accept this file extension
@@ -56,9 +61,10 @@ enum Gpu {
 }
 
 fn main() -> anyhow::Result<()> {
-    let presets = preset::defaults()?;
     match Cli::parse().command {
+        Command::ImportSettings { file } => import_settings(file),
         Command::Presets { input } => {
+            let presets = preset::load()?;
             let input = input.map(|i| i.trim_start_matches('.').to_owned());
             for p in presets
                 .iter()
@@ -75,6 +81,7 @@ fn main() -> anyhow::Result<()> {
             hw_accel,
             jobs,
         } => {
+            let presets = preset::load()?;
             let preset = preset::find(&presets, &name)
                 .with_context(|| format!("no preset named `{name}` (see `morvio presets`)"))?;
             let hw = match hw_accel {
@@ -109,19 +116,23 @@ fn convert_all(
         for _ in 0..workers {
             scope.spawn(|| {
                 while let Some(file) = files.get(next.fetch_add(1, Ordering::Relaxed)) {
-                    let result = job::prepare(preset, file).and_then(|output| {
-                        job::convert(ffmpeg, preset, file, &output, hw, &cancel, |pass, done| {
+                    let result = job::prepare(preset, file).and_then(|outputs| {
+                        job::convert(ffmpeg, preset, file, &outputs, hw, &cancel, |pass, done| {
                             if show_progress {
                                 eprint!("\r{pass}: {:3.0}%", done * 100.0);
                             }
                         })
-                        .map(|()| output)
+                        .map(|()| outputs)
                     });
                     if show_progress {
                         eprintln!();
                     }
                     match result {
-                        Ok(output) => println!("{} -> {}", file.display(), output.display()),
+                        Ok(outputs) => {
+                            let names: Vec<String> =
+                                outputs.iter().map(|o| o.display().to_string()).collect();
+                            println!("{} -> {}", file.display(), names.join(", "));
+                        }
                         Err(error) => {
                             eprintln!("{}: {error}", file.display());
                             failed.fetch_add(1, Ordering::Relaxed);
@@ -136,6 +147,30 @@ fn convert_all(
         0 => Ok(()),
         n => bail!("{n} of {} files failed", files.len()),
     }
+}
+
+fn import_settings(file: Option<PathBuf>) -> anyhow::Result<()> {
+    let file = file
+        .or_else(import::csharp_settings_path)
+        .context("give the settings file to import")?;
+    let target = preset::user_presets_path().context("this system has no config folder")?;
+    if target.exists() {
+        // Never overwrite presets the user may have edited.
+        bail!(
+            "{} already exists; move it away to import again",
+            target.display()
+        );
+    }
+
+    let xml = std::fs::read_to_string(&file)
+        .with_context(|| format!("cannot read {}", file.display()))?;
+    let count = import::presets(&xml, false)?.len();
+    if let Some(folder) = target.parent() {
+        std::fs::create_dir_all(folder)?;
+    }
+    std::fs::write(&target, import::user_presets_toml(&xml)?)?;
+    println!("{count} presets imported to {}", target.display());
+    Ok(())
 }
 
 /// `--ffmpeg`, else `$MORVIO_FFMPEG`, else an ffmpeg next to this executable, else `ffmpeg` from PATH.

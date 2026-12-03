@@ -3,8 +3,9 @@
 
 use std::path::{MAIN_SEPARATOR_STR, Path};
 
+use morvio_core::OutputType;
 use morvio_core::ffmpeg::{self, HwAccel, split_args};
-use morvio_core::preset;
+use morvio_core::preset::{self, Preset};
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -20,6 +21,25 @@ struct GoldenPass {
     name: String,
     args: String,
     file_to_delete: String,
+}
+
+/// Where Morvio deliberately differs from the C# app; everything else must match it exactly.
+fn with_intended_changes(preset: &Preset, mut args: Vec<String>) -> Vec<String> {
+    let s = &preset.settings;
+    if preset.output == OutputType::Webm && !s.enable_ffmpeg_custom_command {
+        // VP9 needs yuv420p frames: from a gif, ffmpeg 9 makes gbrap ones, which the encoder rejects.
+        match args.iter().position(|a| a == "-vf") {
+            Some(vf) => args[vf + 1].push_str(",format=yuv420p"),
+            None => {
+                let output = args.len() - 1;
+                args.splice(
+                    output..output,
+                    ["-vf".to_owned(), "format=yuv420p".to_owned()],
+                );
+            }
+        }
+    }
+    args
 }
 
 #[test]
@@ -77,7 +97,7 @@ fn ffmpeg_arguments_match_the_csharp_app_for_every_default_preset() {
             .map(|pass| {
                 (
                     pass.name.clone(),
-                    split_args(&pass.args),
+                    with_intended_changes(preset, split_args(&pass.args)),
                     pass.file_to_delete.clone(),
                 )
             })

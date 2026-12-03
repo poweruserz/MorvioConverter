@@ -7,11 +7,23 @@ pub enum Error {
     #[error("invalid preset file: {0}")]
     Presets(#[from] toml::de::Error),
 
+    #[error("cannot read the settings file: {0}")]
+    SettingsXml(String),
+
     #[error("preset `{preset}` does not accept .{extension} files")]
     InputNotAccepted { preset: String, extension: String },
 
     #[error("{0}")]
     NotSupportedYet(String),
+
+    #[error("cannot read the image: {0}")]
+    Decode(String),
+
+    #[error("image: {0}")]
+    Image(#[from] image::ImageError),
+
+    #[error("PDF: {0}")]
+    Pdf(String),
 
     #[error("invalid {setting} value: {value}")]
     InvalidSetting {

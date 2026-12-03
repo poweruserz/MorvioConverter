@@ -304,6 +304,10 @@ fn transform_args(output: OutputType, s: &Settings, hw: HwAccel) -> String {
         // yuv420p for players that support nothing else; scale_cuda already sets it.
         filters.push("format=yuv420p".to_owned());
     }
+    if output == OutputType::Webm {
+        // Not in the C# app: from a gif, ffmpeg 9 picks gbrap frames, which the VP9 encoder rejects.
+        filters.push("format=yuv420p".to_owned());
+    }
 
     filters.join(",")
 }

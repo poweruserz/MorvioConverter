@@ -11,10 +11,17 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
+dds = "0.2.0"
 dirs = "7.0.0"
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "bmp", "gif", "ico", "tga", "tiff", "webp", "exr", "avif", "rayon"] }
+pdfium-render = "0.9.6"
+rawler = { version = "0.8.0", default-features = false }
+resvg = "0.50.0"
+roxmltree = "0.21.2"
 serde = { version = "1.0.229", features = ["derive"] }
 thiserror = "2.0.21"
 toml = "1.2.3"
+webp = { version = "0.3.1", default-features = false }
 
 [dev-dependencies]
 serde_json = "1.0.154"

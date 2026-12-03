@@ -263,45 +263,6 @@ enable_ffmpeg_custom_command = false
 ffmpeg_custom_command = ""
 
 [[preset]]
-name = "Extract CDA to Flac"
-output = "flac"
-inputs = ["cda"]
-template = "(p:m)CDA Extraction\\(f)"
-post_action = "none"
-
-[preset.settings]
-audio_channel_count = 0
-enable_ffmpeg_custom_command = false
-ffmpeg_custom_command = ""
-
-[[preset]]
-name = "Extract CDA to Ogg"
-output = "ogg"
-inputs = ["cda"]
-template = "(p:m)CDA Extraction\\(f)"
-post_action = "none"
-
-[preset.settings]
-audio_bitrate = 192
-audio_channel_count = 0
-enable_ffmpeg_custom_command = false
-ffmpeg_custom_command = ""
-
-[[preset]]
-name = "Extract CDA to Mp3"
-output = "mp3"
-inputs = ["cda"]
-template = "(p:m)CDA Extraction\\(f)"
-post_action = "none"
-
-[preset.settings]
-audio_bitrate = 225
-audio_channel_count = 0
-audio_encoding_mode = "Mp3VBR"
-enable_ffmpeg_custom_command = false
-ffmpeg_custom_command = ""
-
-[[preset]]
 name = "To Png"
 output = "png"
 inputs = ["xcf", "arw", "avif", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]

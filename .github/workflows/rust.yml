@@ -40,6 +40,24 @@ jobs:
           esac
           ffmpeg -version | head -1
 
+      - name: Install pdfium
+        # Pinned build, checked against the hash of the archive tested locally.
+        run: |
+          case "$RUNNER_OS" in
+            Linux) asset=pdfium-linux-x64.tgz lib=lib/libpdfium.so sha=e1c3ce6e270cb5e0c20816b379ad9f2c1309972697c505f508de92bf5e7d6659 ;;
+            macOS) asset=pdfium-mac-arm64.tgz lib=lib/libpdfium.dylib sha=4939bd935ac83ddc09a3a4f038bc43a19cea1660316a3667f26cb07a070e139d ;;
+            Windows) asset=pdfium-win-x64.tgz lib=bin/pdfium.dll sha=9a964261760cff52570aabf038ab346d3a5034dd8b30d0d5fe8861235d356b8b ;;
+          esac
+          mkdir -p "$RUNNER_TEMP/pdfium" && cd "$RUNNER_TEMP/pdfium"
+          curl -fsSL -o "$asset" "https://github.com/bblanchon/pdfium-binaries/releases/download/chromium/8125/$asset"
+          echo "$sha  $asset" | shasum -a 256 -c -
+          tar -xzf "$asset" "$lib"
+          echo "MORVIO_PDFIUM=$RUNNER_TEMP/pdfium/$lib" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
       - name: Format
         if: runner.os == 'Linux'
         run: cargo fmt --all --check
@@ -50,11 +68,8 @@ jobs:
       - name: Test
         run: cargo test --workspace --locked
 
-      - name: Convert a clip with the To Mp4 preset
+      - name: Run every default preset
         run: |
-          mkdir -p e2e && cd e2e
-          ffmpeg -loglevel error -f lavfi -i testsrc=duration=2:size=320x240:rate=25 \
-            -f lavfi -i sine=duration=2 -c:v mpeg4 -c:a aac klip.mov
-          cargo run -p morvio-cli --locked -- convert --preset "To Mp4" klip.mov
-          ffprobe -v error -show_entries stream=codec_name -of csv=p=0 klip.mp4 | tr -d '\r' | tee streams.txt
-          grep -qx h264 streams.txt && grep -qx aac streams.txt
+          python -m pip install --disable-pip-version-check -q pillow==13.0.0 pillow-heif==1.9.0
+          cargo build -p morvio-cli --locked
+          python tools/e2e_presets.py target/debug/morvio

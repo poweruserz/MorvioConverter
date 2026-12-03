@@ -1,5 +1,7 @@
 //! Conversion presets, as stored in TOML (`presets/default.toml` ships the defaults).
 
+use std::path::PathBuf;
+
 use serde::Deserialize;
 
 use crate::Error;
@@ -169,6 +171,25 @@ pub fn defaults() -> Result<Vec<Preset>, Error> {
     parse(DEFAULT_PRESETS)
 }
 
+/// Where the user's presets are kept (`morvio import-settings` writes there).
+pub fn user_presets_path() -> Option<PathBuf> {
+    dirs::config_dir().map(|dir| dir.join("Morvio").join("presets.toml"))
+}
+
+/// The user's presets, then the default presets they do not replace (same name), as the C# app merges them.
+pub fn load() -> Result<Vec<Preset>, Error> {
+    let mut presets = match user_presets_path() {
+        Some(path) if path.is_file() => parse(&std::fs::read_to_string(path)?)?,
+        _ => Vec::new(),
+    };
+    let defaults: Vec<Preset> = defaults()?
+        .into_iter()
+        .filter(|d| presets.iter().all(|p| p.name != d.name))
+        .collect();
+    presets.extend(defaults);
+    Ok(presets)
+}
+
 /// Finds a preset by exact full name, else by full or short name ignoring case.
 pub fn find<'a>(presets: &'a [Preset], name: &str) -> Option<&'a Preset> {
     presets.iter().find(|p| p.name == name).or_else(|| {
@@ -184,7 +205,7 @@ mod tests {
 
     #[test]
     fn default_presets_parse() {
-        assert_eq!(defaults().map(|p| p.len()).ok(), Some(76));
+        assert_eq!(defaults().map(|p| p.len()).ok(), Some(73));
     }
 
     #[test]
