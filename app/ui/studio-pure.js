@@ -30,3 +30,16 @@ export function defaultRecipe(ext, names, remembered, outputOf) {
   };
   return names.reduce((best, name) => (rank(name) < rank(best) ? name : best), names[0]) ?? null;
 }
+
+/**
+ * The file a conversion belongs to: the one it was started for; undefined for a job no file
+ * started (a right-click), which gets a row of its own; null when its row was removed, its id
+ * being in `dismissed`.
+ */
+export function jobFile(files, job, dismissed) {
+  if (dismissed.has(job.id)) return null;
+  return (
+    files.find((file) => file.job?.id === job.id) ??
+    files.find((file) => file.starting && !file.job && file.path === job.input && file.recipe?.name === job.preset)
+  );
+}

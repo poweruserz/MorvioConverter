@@ -167,6 +167,8 @@ studio.events.addEventListener('trim', (event) => {
   if (line && file.trim) line.replaceWith(thisFile(file));
   else render();
 });
+// The selected file starting or finishing locks or frees its recipe.
+studio.events.addEventListener('moved', (event) => studio.selection.has(event.detail) && render());
 studio.events.addEventListener('file', (event) => {
   // A converting file's progress changes nothing here; a new recipe does.
   if (!editing && studio.selection.has(event.detail) && !studio.byId(event.detail)?.job) render();

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { makeLatest, pictureText, resultOf } from '../estimate-pure.js';
+import { latestAfter, makeLatest, pictureText, resultOf } from '../estimate-pure.js';
 
 test('only the newest estimate is current', () => {
   const l = makeLatest();
@@ -47,3 +47,15 @@ test('a video made into sound has no picture', () => assert.equal(resultOf(video
 test('a picture size reads width first in right-to-left languages too', () => assert.equal(pictureText(1280, 720), '⁦1280 × 720⁩'));
 
 test('no picture is a dash', () => assert.equal(pictureText(null, null), '—'));
+
+test('an answer is dropped once a newer request is made, even before that one is sent', async () => {
+  const later = latestAfter(0);
+  const shown = [];
+  let release;
+  later(() => new Promise((resolve) => (release = resolve)), (answer) => shown.push(answer));
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  later(async () => 'new', (answer) => shown.push(answer));
+  release('old');
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.deepEqual(shown, ['new']);
+});

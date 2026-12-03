@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { defaultRecipe, groupOf } from '../studio-pure.js';
+import { defaultRecipe, groupOf, jobFile } from '../studio-pure.js';
 
 const outputOf = (name) => name.slice(3).toLowerCase();
 
@@ -20,3 +20,14 @@ test('mp4 is the default for video when nothing is remembered', () =>
 test('the first recipe is the default when none is popular', () =>
   assert.equal(defaultRecipe('xyz', ['To Ogg', 'To Avi'], {}, outputOf), 'To Ogg'));
 test('a file no recipe accepts has no default', () => assert.equal(defaultRecipe('txt', [], {}, outputOf), null));
+
+const job = { id: 7, input: 'C:/Tatil 2026.mov', preset: 'To Mp4' };
+
+test('a job finds the file that started it', () => {
+  const file = { starting: true, job: null, path: 'C:/Tatil 2026.mov', recipe: { name: 'To Mp4' } };
+  assert.equal(jobFile([file], job, new Set()), file);
+});
+
+test('a job no file started gets a new row', () => assert.equal(jobFile([], job, new Set()), undefined));
+
+test('a job whose row was removed is not added back', () => assert.equal(jobFile([], job, new Set([7])), null));

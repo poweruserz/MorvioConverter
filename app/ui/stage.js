@@ -347,7 +347,7 @@ export function render() {
   const file = chosen[0];
   const before = view?.file === file ? view : null;
   const facts = file.facts;
-  view = { file, at: before?.at ?? 0, strip: before?.strip ?? null, peaks: before?.peaks ?? null, withFacts: Boolean(facts), done: file.job?.state === 'done', showing: 'original', parts: {} };
+  view = { file, at: before?.at ?? 0, strip: before?.strip ?? null, peaks: before?.peaks ?? null, withFacts: Boolean(facts), showing: 'original', parts: {} };
   const parts = [element('header', { className: 'stage-head' }, element('h1', { textContent: fileName(file.path), title: file.path }))];
   if (facts?.audio_codec && !facts.video_codec) {
     view.parts.bigWave = element('canvas', { className: 'wave big-wave' });
@@ -388,10 +388,10 @@ studio.events.addEventListener('trim', (event) => {
 studio.events.addEventListener('estimate', (event) => {
   if (view?.file.id === event.detail) updateCompare();
 });
-studio.events.addEventListener('file', (event) => {
-  // A file finishing gets its made size and the Result picture.
-  if (view?.file.id === event.detail && view.done !== (view.file.job?.state === 'done')) render();
-});
+// An edited recipe changes the Result; progress of a conversion changes nothing here.
+studio.events.addEventListener('file', (event) => view?.file.id === event.detail && !view.file.job && updateCompare());
+// Starting locks the trim; finishing brings the made size and the Result picture.
+studio.events.addEventListener('moved', (event) => view?.file.id === event.detail && render());
 studio.events.addEventListener('preview', (event) => {
   if (view?.file.id !== event.detail) return;
   // The facts decide what the stage shows; the thumbnail only stands in until a sharp picture comes.

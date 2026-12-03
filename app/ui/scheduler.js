@@ -22,3 +22,16 @@ export function limit(n) {
       next();
     });
 }
+
+/** Runs `run` once in the next frame, however often the function it gives back is called before. */
+export function perFrame(run, schedule = requestAnimationFrame) {
+  let pending = false;
+  return () => {
+    if (pending) return;
+    pending = true;
+    schedule(() => {
+      pending = false;
+      run();
+    });
+  };
+}

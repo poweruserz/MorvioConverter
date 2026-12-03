@@ -10,6 +10,25 @@ export function makeLatest() {
 /** "1280 × 720", kept left to right so a right-to-left page does not show it as 720 × 1280. */
 export const pictureText = (width, height) => (width ? `⁦${width} × ${height}⁩` : '—');
 
+/**
+ * Sends only the newest of requests made within `delay` ms of each other: `ask(number)`, then
+ * `use(answer)` unless another request came meanwhile, even one still waiting to be sent. Called
+ * with nothing, it only drops what is pending.
+ */
+export function latestAfter(delay) {
+  const latest = makeLatest();
+  let timer = 0;
+  return (ask, use) => {
+    const number = latest.next();
+    clearTimeout(timer);
+    if (!ask) return;
+    timer = setTimeout(async () => {
+      const answer = await ask(number);
+      if (latest.isCurrent(number)) use(answer);
+    }, delay);
+  };
+}
+
 const AUDIO_OUTPUTS = ['aac', 'flac', 'mp3', 'ogg', 'wav'];
 const IMAGE_OUTPUTS = ['avif', 'ico', 'jpg', 'pdf', 'png', 'webp'];
 const H264_OUTPUTS = ['mkv', 'mp4'];

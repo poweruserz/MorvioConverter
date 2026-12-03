@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { limit } from '../scheduler.js';
+import { limit, perFrame } from '../scheduler.js';
 
 test('the limiter runs at most three tasks at a time', async () => {
   const run = limit(3);
@@ -27,4 +27,18 @@ test('a failed task does not stop the ones after it', async () => {
   });
   await assert.rejects(failed);
   assert.equal(await run(async () => 'next'), 'next');
+});
+
+test('several calls before the next frame run once', () => {
+  const frames = [];
+  let runs = 0;
+  const soon = perFrame(() => runs++, (callback) => frames.push(callback));
+  soon();
+  soon();
+  soon();
+  assert.equal(frames.length, 1);
+  frames.shift()();
+  assert.equal(runs, 1);
+  soon();
+  assert.equal(frames.length, 1);
 });

@@ -5,6 +5,7 @@ import { fileName } from './formats.js';
 import { formatPercent, formatSize, t } from './i18n.js';
 import { formatTick } from './timecode.js';
 import * as studio from './studio.js';
+import { perFrame } from './scheduler.js';
 import { groupOf } from './studio-pure.js';
 
 const { invoke } = window.__TAURI__.core;
@@ -161,6 +162,7 @@ column.addEventListener('keydown', (event) => {
 });
 
 studio.events.addEventListener('files', render);
+studio.events.addEventListener('moved', perFrame(render));
 studio.events.addEventListener('file', (event) => refreshRow(event.detail));
 studio.events.addEventListener('preview', (event) => refreshRow(event.detail));
 studio.events.addEventListener('select', () => {

@@ -4,9 +4,9 @@
 import { extensionOf, kindOf } from './formats.js';
 import { t } from './i18n.js';
 import { events as store, savedPresets } from './store.js';
-import { makeLatest } from './estimate-pure.js';
+import { latestAfter } from './estimate-pure.js';
 import { limit } from './scheduler.js';
-import { defaultRecipe, groupOf } from './studio-pure.js';
+import { defaultRecipe, groupOf, jobFile } from './studio-pure.js';
 import { clampTrim } from './timecode.js';
 
 const { invoke } = window.__TAURI__.core;
@@ -25,7 +25,8 @@ export const selection = new Set();
 /**
  * `files` when files come or go, `select` when the selection changes, `file` (detail: id) when one
  * changes, `preview` (detail: id) when its facts or thumbnail arrive, `trim` (detail: id) when its
- * trim changes, `estimate` (detail: id) when its estimated size arrives.
+ * trim changes, `estimate` (detail: id) when its estimated size arrives or is dropped, `moved`
+ * (detail: id) when a conversion adds a file or moves it to another group.
  */
 export const events = new EventTarget();
 
@@ -35,6 +36,8 @@ const choices = JSON.parse(localStorage.getItem(CHOICES_KEY) ?? '{}');
 let recipes = new Map();
 let nextId = 1;
 let anchor = null;
+/** Conversions whose rows were removed: the list of jobs still names them. */
+const dismissed = new Set();
 
 const emit = (type, detail) => events.dispatchEvent(new CustomEvent(type, { detail }));
 const previewSlot = limit(3);
@@ -94,6 +97,7 @@ export async function pickFiles() {
 export function remove(ids) {
   const gone = new Set(ids.filter((id) => groupOf(byId(id) ?? {}) !== 'converting'));
   if (!gone.size) return;
+  for (const id of gone) if (byId(id)?.job) dismissed.add(byId(id).job.id);
   for (let index = files.length - 1; index >= 0; index--) if (gone.has(files[index].id)) files.splice(index, 1);
   for (const id of gone) selection.delete(id);
   emit('files');
@@ -173,8 +177,8 @@ export async function clearFinished() {
 
 /** A conversion changed: the file that started it shows it; a right-click job adds a file. */
 function onJob(job) {
-  let file =
-    files.find((f) => f.job?.id === job.id) ?? files.find((f) => f.starting && !f.job && f.path === job.input && f.recipe?.name === job.preset);
+  let file = jobFile(files, job, dismissed);
+  if (file === null) return;
   const isNew = !file;
   if (isNew) {
     file = newFile(job.input, job.input_size, [], job.preset);
@@ -185,8 +189,8 @@ function onJob(job) {
   const moved = groupOf(file) !== groupOf({ job });
   file.starting = false;
   file.job = job;
-  if (isNew || moved) emit('files');
-  else emit('file', file.id);
+  // Not `files`: a batch of hundreds would redraw every column for each file.
+  emit(isNew || moved ? 'moved' : 'file', file.id);
   if (isNew && !selection.size) select(file.id);
   updateCount();
 }
@@ -198,9 +202,7 @@ function updateCount() {
   count.textContent = active;
 }
 
-// After recipes are saved, waiting files that were not edited get the recipes that now apply to them.
-const estimates = makeLatest();
-let estimateTimer = 0;
+const estimateSoon = latestAfter(400);
 
 /**
  * Asks for the estimated size of the one selected file, 400 ms after the selection, its recipe or
@@ -208,22 +210,23 @@ let estimateTimer = 0;
  * target size is too small, or null while it is worked out; answers to older requests are dropped.
  */
 function estimateLater() {
-  clearTimeout(estimateTimer);
   const chosen = selected();
   const file = chosen.length === 1 ? chosen[0] : null;
-  if (!file?.facts || file.job || !file.recipe) return;
+  if (!file?.facts || file.job || !file.recipe) return estimateSoon();
+  // The old figure is wrong from now on: it goes at once, not when the new one comes.
   file.estimate = null;
-  estimateTimer = setTimeout(async () => {
-    const generation = estimates.next();
-    const request = { path: file.path, preset: file.recipe, trim: canTrim(file) ? file.trim : null, generation };
-    const answer = await invoke('estimate', request).then(
-      (bytes) => ({ bytes }),
-      (refusal) => (refusal?.needed_bytes ? { needed: refusal.needed_bytes } : { bytes: null }),
-    );
-    if (!estimates.isCurrent(generation)) return;
-    file.estimate = answer;
-    emit('estimate', file.id);
-  }, 400);
+  emit('estimate', file.id);
+  estimateSoon(
+    (generation) =>
+      invoke('estimate', { path: file.path, preset: file.recipe, trim: canTrim(file) ? file.trim : null, generation }).then(
+        (bytes) => ({ bytes }),
+        (refusal) => (refusal?.needed_bytes ? { needed: refusal.needed_bytes } : { bytes: null }),
+      ),
+    (answer) => {
+      file.estimate = answer;
+      emit('estimate', file.id);
+    },
+  );
 }
 
 events.addEventListener('select', estimateLater);
@@ -237,6 +240,7 @@ events.addEventListener('preview', (event) => {
   if (selection.has(event.detail) && file?.facts && file.estimate === undefined) estimateLater();
 });
 
+// After recipes are saved, waiting files that were not edited get the recipes that now apply to them.
 store.addEventListener('saved', async () => {
   readRecipes();
   const plain = files.filter((file) => !file.job && !file.edited);
