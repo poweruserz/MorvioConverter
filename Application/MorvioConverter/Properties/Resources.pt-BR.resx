@@ -494,7 +494,7 @@ Use maj para a versão em maiúsculas</value>
     <value>O mesmo que o arquivo original</value>
   </data>
   <data name="StereoOption" xml:space="preserve">
-    <value>Stereo</value>
+    <value>Estéreo</value>
   </data>
   <data name="LicenceHeader1" xml:space="preserve">
     <value>**Este programa é gratuito**.</value>

@@ -614,7 +614,7 @@ use maj for uppercase version</comment>
     <comment>Change the number of channels of the input file.</comment>
   </data>
   <data name="MonoOption" xml:space="preserve">
-    <value>Mono</value>
+    <value>أحادي</value>
   </data>
   <data name="SameChannelCountOption" xml:space="preserve">
     <value>نفس ملف الإدخال</value>
