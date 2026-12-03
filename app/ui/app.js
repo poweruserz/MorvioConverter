@@ -3,6 +3,7 @@
 import { t, useLanguage } from './i18n.js';
 import * as settingsView from './options.js';
 import * as queueView from './queue.js';
+import * as recipeView from './recipe.js';
 import * as stageView from './stage.js';
 import { data, discard, events, isDirty, save } from './store.js';
 
@@ -27,6 +28,7 @@ async function applyLanguage() {
   document.title = 'Morvio Converter';
   queueView.render();
   stageView.render();
+  recipeView.render();
   settingsView.render();
 }
 
