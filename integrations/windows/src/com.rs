@@ -12,13 +12,16 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use windows::Win32::Foundation::{
-    CLASS_E_CLASSNOTAVAILABLE, CLASS_E_NOAGGREGATION, E_FAIL, E_NOTIMPL, E_POINTER, HMODULE,
-    S_FALSE, S_OK,
+    CLASS_E_CLASSNOTAVAILABLE, CLASS_E_NOAGGREGATION, E_FAIL, E_NOTIMPL, E_POINTER,
+    ERROR_FILE_NOT_FOUND, HMODULE, S_FALSE, S_OK,
 };
 use windows::Win32::System::Com::{CoTaskMemFree, IBindCtx, IClassFactory, IClassFactory_Impl};
 use windows::Win32::System::LibraryLoader::{
     GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
     GetModuleFileNameW, GetModuleHandleExW,
+};
+use windows::Win32::System::Registry::{
+    HKEY_CURRENT_USER, REG_SZ, RegDeleteTreeW, RegSetKeyValueW,
 };
 use windows::Win32::UI::Shell::{
     _EXPCMDSTATE, ECF_DEFAULT, ECF_HASSUBCOMMANDS, ECF_ISSEPARATOR, ECS_DISABLED, ECS_ENABLED,
@@ -33,6 +36,7 @@ use windows::core::{
 use crate::launch;
 use crate::menu::{self, Node, State};
 use crate::recipes::{self, Recipe};
+use crate::registration;
 
 /// The menu's class, registered under `HKCU\Software\Classes\CLSID`.
 pub const CLSID: GUID = GUID::from_u128(0xFCC93CB9_928E_4691_93A2_23C67C17EDB7);
@@ -335,21 +339,22 @@ fn selection(items: Option<&IShellItemArray>) -> Option<Vec<PathBuf>> {
         .collect()
 }
 
-/// `morvio-app.exe` beside the module holding this code; an empty path when it cannot be found.
+/// `morvio-app.exe` beside this DLL; an empty path when the DLL's own path cannot be found.
 fn app_path() -> PathBuf {
+    module_path().map_or_else(PathBuf::new, |dll| dll.with_file_name("morvio-app.exe"))
+}
+
+/// The file of the module holding this code: the DLL, or the test program in tests.
+fn module_path() -> Option<PathBuf> {
     let mut module = HMODULE::default();
-    let address = PCWSTR(app_path as *const () as *const u16);
+    let address = PCWSTR(module_path as *const () as *const u16);
     let flags =
         GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT;
-    if unsafe { GetModuleHandleExW(flags, address, &mut module) }.is_err() {
-        return PathBuf::new();
-    }
+    unsafe { GetModuleHandleExW(flags, address, &mut module) }.ok()?;
     let mut buffer = vec![0u16; 32_768];
     let length = unsafe { GetModuleFileNameW(Some(module), &mut buffer) } as usize;
-    if length == 0 || length >= buffer.len() {
-        return PathBuf::new();
-    }
-    PathBuf::from(OsString::from_wide(&buffer[..length])).with_file_name("morvio-app.exe")
+    (length > 0 && length < buffer.len())
+        .then(|| PathBuf::from(OsString::from_wide(&buffer[..length])))
 }
 
 /// COM asks the DLL for the factory of [`CLSID`].
@@ -384,6 +389,47 @@ extern "system" fn DllCanUnloadNow() -> HRESULT {
     } else {
         S_FALSE
     }
+}
+
+/// Adds the menu for the current user (`regsvr32 morvio_shell.dll`).
+#[unsafe(no_mangle)]
+extern "system" fn DllRegisterServer() -> HRESULT {
+    let result = guard(|| {
+        let dll = module_path().ok_or(E_FAIL)?;
+        for (key, name, data) in registration::values(&dll) {
+            let wide: Vec<u16> = data.encode_utf16().chain([0]).collect();
+            let error = unsafe {
+                RegSetKeyValueW(
+                    HKEY_CURRENT_USER,
+                    &HSTRING::from(format!(r"Software\Classes\{key}")),
+                    &HSTRING::from(name),
+                    REG_SZ.0,
+                    Some(wide.as_ptr().cast()),
+                    (wide.len() * 2) as u32,
+                )
+            };
+            error.ok()?;
+        }
+        Ok(())
+    });
+    result.map_or_else(|error| error.code(), |()| S_OK)
+}
+
+/// Removes the menu for the current user (`regsvr32 /u morvio_shell.dll`); a key already gone is
+/// fine.
+#[unsafe(no_mangle)]
+extern "system" fn DllUnregisterServer() -> HRESULT {
+    let result = guard(|| {
+        for key in [registration::clsid_key(), registration::VERB_KEY.to_owned()] {
+            let key = HSTRING::from(format!(r"Software\Classes\{key}"));
+            let error = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &key) };
+            if error != ERROR_FILE_NOT_FOUND {
+                error.ok()?;
+            }
+        }
+        Ok(())
+    });
+    result.map_or_else(|error| error.code(), |()| S_OK)
 }
 
 #[cfg(test)]
@@ -569,5 +615,15 @@ mod tests {
     fn a_panic_becomes_e_fail() {
         let result = guard(|| -> Result<()> { panic!("boom") });
         assert_eq!(result.unwrap_err().code(), E_FAIL);
+    }
+}
+
+#[cfg(test)]
+mod registration_tests {
+    use super::*;
+
+    #[test]
+    fn the_clsid_text_is_the_clsid() {
+        assert_eq!(format!("{{{CLSID:?}}}"), crate::registration::CLSID_TEXT);
     }
 }
