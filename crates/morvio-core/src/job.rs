@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use image::DynamicImage;
 
-use crate::ffmpeg::{self, HwAccel, Pass};
+use crate::ffmpeg::{self, Extra, HwAccel, Pass, Trim};
 use crate::preset::{PostAction, Preset, Settings};
 use crate::{Error, OutputType, images, output_path};
 
@@ -75,28 +75,42 @@ pub fn prepare(preset: &Preset, input: &Path) -> Result<Vec<PathBuf>, Error> {
 }
 
 /// Converts `input` into `outputs` (from [`prepare`]) with the ffmpeg at `ffmpeg_exe`.
+/// `trim` converts only part of a video or sound; images ignore it.
 /// `on_progress` gets the step name and the overall fraction done, 0 to 1.
 /// On failure or cancel the partial outputs are removed; intermediate files are always removed.
+#[expect(clippy::too_many_arguments, reason = "one job's inputs, all used once")]
 pub fn convert(
     ffmpeg_exe: &Path,
     preset: &Preset,
     input: &Path,
     outputs: &[PathBuf],
     hw: HwAccel,
+    trim: Option<Trim>,
     cancel: &AtomicBool,
     on_progress: impl FnMut(&'static str, f32),
 ) -> Result<(), Error> {
-    let result = run(ffmpeg_exe, preset, input, outputs, hw, cancel, on_progress);
+    let result = run(
+        ffmpeg_exe,
+        preset,
+        input,
+        outputs,
+        hw,
+        trim,
+        cancel,
+        on_progress,
+    );
     outputs.iter().for_each(|o| output_path::release(o));
     result
 }
 
+#[expect(clippy::too_many_arguments, reason = "the arguments of `convert`")]
 fn run(
     ffmpeg_exe: &Path,
     preset: &Preset,
     input: &Path,
     outputs: &[PathBuf],
     hw: HwAccel,
+    trim: Option<Trim>,
     cancel: &AtomicBool,
     on_progress: impl FnMut(&'static str, f32),
 ) -> Result<(), Error> {
@@ -116,6 +130,7 @@ fn run(
         input,
         work_dir: &work_dir,
         hw,
+        trim,
         cancel,
     };
     let result = job.run(outputs, on_progress);
@@ -135,6 +150,7 @@ struct Job<'a> {
     input: &'a Path,
     work_dir: &'a Path,
     hw: HwAccel,
+    trim: Option<Trim>,
     cancel: &'a AtomicBool,
 }
 
@@ -180,10 +196,13 @@ impl Job<'_> {
         output: &Path,
         mut on_progress: impl FnMut(&'static str, f32),
     ) -> Result<(), Error> {
-        let passes = ffmpeg::passes(self.preset, input, output, self.work_dir, self.hw)?;
+        let extra = Extra { trim: self.trim };
+        let passes = ffmpeg::passes(self.preset, input, output, self.work_dir, self.hw, extra)?;
+        // A trimmed run writes the trim's length, not the input's duration.
+        let length_us = self.trim.map(|t| (t.length * 1e6) as u64);
         let count = passes.len() as f32;
         for (index, pass) in passes.iter().enumerate() {
-            run_pass(self.ffmpeg, pass, self.cancel, |fraction| {
+            run_pass(self.ffmpeg, pass, length_us, self.cancel, |fraction| {
                 on_progress(pass.name, (index as f32 + fraction) / count);
             })?;
         }
@@ -280,7 +299,7 @@ impl Job<'_> {
             ],
             file_to_delete: None,
         };
-        run_pass(self.ffmpeg, &pass, self.cancel, |_| {})?;
+        run_pass(self.ffmpeg, &pass, None, self.cancel, |_| {})?;
         images::decode(&png, "png")
     }
 
@@ -331,9 +350,11 @@ fn parse_ffmpeg_version(text: &str) -> Option<(u32, u32)> {
     Some((major, minor))
 }
 
+/// Runs one pass; `length_us`, when known, is the output's length, else the input's duration is used.
 fn run_pass(
     ffmpeg_exe: &Path,
     pass: &Pass,
+    length_us: Option<u64>,
     cancel: &AtomicBool,
     mut on_fraction: impl FnMut(f32),
 ) -> Result<(), Error> {
@@ -371,7 +392,7 @@ fn run_pass(
                 .strip_prefix("out_time_us=")
                 .and_then(|v| v.parse::<u64>().ok())
             {
-                let total_us = duration_us.load(Ordering::Relaxed);
+                let total_us = length_us.unwrap_or_else(|| duration_us.load(Ordering::Relaxed));
                 if total_us > 0 {
                     on_fraction((done_us as f64 / total_us as f64).min(1.0) as f32);
                 }

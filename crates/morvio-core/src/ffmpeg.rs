@@ -32,9 +32,19 @@ pub struct Pass {
     pub file_to_delete: Option<PathBuf>,
 }
 
-/// The ffmpeg passes that convert `input` into `output` with `preset`.
-/// `temp_dir` holds intermediate files (the gif palette); it must be private to this job.
-/// `chosen`, else `$MORVIO_FFMPEG`, else an ffmpeg next to this executable, else `ffmpeg` from PATH.
+/// A part of the input to convert: from `start`, `length` seconds long.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Trim {
+    pub start: f64,
+    pub length: f64,
+}
+
+/// What one file's conversion adds to its preset.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Extra {
+    pub trim: Option<Trim>,
+}
+
 /// A command for ffmpeg that opens no console window: the app is a window, ffmpeg a console program.
 pub(crate) fn new_command(exe: &Path) -> Command {
     #[cfg(windows)]
@@ -49,6 +59,7 @@ pub(crate) fn new_command(exe: &Path) -> Command {
     Command::new(exe)
 }
 
+/// `chosen`, else `$MORVIO_FFMPEG`, else an ffmpeg next to this executable, else `ffmpeg` from PATH.
 pub fn locate(chosen: Option<PathBuf>) -> PathBuf {
     let exe_name = if cfg!(windows) {
         "ffmpeg.exe"
@@ -64,26 +75,42 @@ pub fn locate(chosen: Option<PathBuf>) -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("ffmpeg"))
 }
 
+/// The ffmpeg passes that convert `input` into `output` with `preset` and this file's `extra`.
+/// `temp_dir` holds intermediate files (the gif palette); it must be private to this job.
 pub fn passes(
     preset: &Preset,
     input: &Path,
     output: &Path,
     temp_dir: &Path,
     hw: HwAccel,
+    extra: Extra,
 ) -> Result<Vec<Pass>, Error> {
     let s = &preset.settings;
     let input = path_arg(input)?;
     let output = path_arg(output)?;
-    let conversion = |pre_input: &str, encoder_args: &str| Pass {
-        name: "Conversion",
-        args: command(pre_input, &input, encoder_args, &output),
-        file_to_delete: None,
-    };
 
     if s.enable_ffmpeg_custom_command {
-        // A custom command overrides every other setting.
-        return Ok(vec![conversion("", &s.ffmpeg_custom_command)]);
+        // A custom command overrides every other setting, the trim too.
+        let args = command(
+            "",
+            &input,
+            &Cut::default(),
+            &s.ffmpeg_custom_command,
+            &output,
+        );
+        return Ok(vec![Pass {
+            name: "Conversion",
+            args,
+            file_to_delete: None,
+        }]);
     }
+
+    let cut = cut_args(extra.trim)?;
+    let conversion = |pre_input: &str, encoder_args: &str| Pass {
+        name: "Conversion",
+        args: command(pre_input, &input, &cut, encoder_args, &output),
+        file_to_delete: None,
+    };
 
     let pass = match preset.output {
         OutputType::Aac => {
@@ -110,7 +137,7 @@ pub fn passes(
             )
         }
         OutputType::Flac => conversion("", &format!("-compression_level 12 {}", channel_args(s))),
-        OutputType::Gif => return gif_passes(preset, s, &input, &output, temp_dir),
+        OutputType::Gif => return gif_passes(preset, s, &input, &output, temp_dir, &cut),
         OutputType::Mp3 => {
             let encoder = match s.audio_encoding_mode {
                 EncodingMode::Mp3Vbr => format!(
@@ -229,6 +256,7 @@ fn gif_passes(
     input: &str,
     output: &str,
     temp_dir: &Path,
+    cut: &Cut,
 ) -> Result<Vec<Pass>, Error> {
     // http://blog.pkh.me/p/21-high-quality-gif-with-ffmpeg.html
     let file_name = Path::new(input)
@@ -249,19 +277,22 @@ fn gif_passes(
         args: command(
             "",
             input,
+            cut,
             &format!("-vf \"{transform},palettegen\""),
             &palette_arg,
         ),
         file_to_delete: Some(palette),
     };
-    // `-n -progress pipe:1 -i <input> -i <palette> -lavfi "...,paletteuse" <output>`
+    // `-n -progress pipe:1 [-ss S] -i <input> -i <palette> [-t L] -lavfi "...,paletteuse" <output>`
     let mut args = split_args("-n -progress pipe:1");
+    args.extend(cut.before_input.iter().cloned());
     args.extend([
         "-i".to_owned(),
         input.to_owned(),
         "-i".to_owned(),
         palette_arg,
     ]);
+    args.extend(cut.after_inputs.iter().cloned());
     args.extend(split_args(&format!("-lavfi \"{transform},paletteuse\"")));
     args.push(output.to_owned());
     let gif = Pass {
@@ -272,11 +303,44 @@ fn gif_passes(
     Ok(vec![index_colors, gif])
 }
 
-/// `-n -progress pipe:1 {pre_input} -i <input> {encoder_args} <output>`, as the C# app builds it.
-fn command(pre_input: &str, input: &str, encoder_args: &str, output: &str) -> Vec<String> {
+/// The arguments of a trim: `-ss START` seeks before the input is read, and `-t LENGTH` after the
+/// inputs limits the output (`-to` would count from the cut point once `-ss` comes first).
+#[derive(Default)]
+struct Cut {
+    before_input: Vec<String>,
+    after_inputs: Vec<String>,
+}
+
+fn cut_args(trim: Option<Trim>) -> Result<Cut, Error> {
+    let Some(Trim { start, length }) = trim else {
+        return Ok(Cut::default());
+    };
+    if !(start.is_finite() && start >= 0.0) {
+        return Err(invalid("trim start", start));
+    }
+    if !(length.is_finite() && length > 0.0) {
+        return Err(invalid("trim length", length));
+    }
+    Ok(Cut {
+        before_input: vec!["-ss".to_owned(), format!("{start:.3}")],
+        after_inputs: vec!["-t".to_owned(), format!("{length:.3}")],
+    })
+}
+
+/// `-n -progress pipe:1 {pre_input} [-ss S] -i <input> [-t L] {encoder_args} <output>`, as the C#
+/// app builds it apart from the trim.
+fn command(
+    pre_input: &str,
+    input: &str,
+    cut: &Cut,
+    encoder_args: &str,
+    output: &str,
+) -> Vec<String> {
     let mut args = split_args("-n -progress pipe:1");
     args.extend(split_args(pre_input));
+    args.extend(cut.before_input.iter().cloned());
     args.extend(["-i".to_owned(), input.to_owned()]);
+    args.extend(cut.after_inputs.iter().cloned());
     args.extend(split_args(encoder_args));
     args.push(output.to_owned());
     args
@@ -534,6 +598,93 @@ fn amf_quality(speed: VideoEncodingSpeed) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn preset(output: OutputType) -> Preset {
+        crate::preset::defaults()
+            .unwrap()
+            .into_iter()
+            .find(|p| p.output == output)
+            .unwrap()
+    }
+
+    fn trimmed(output: OutputType, start: f64, length: f64) -> Result<Vec<Pass>, Error> {
+        let extra = Extra {
+            trim: Some(Trim { start, length }),
+        };
+        let input = Path::new("/videos/Tatil.mov");
+        let output_path = Path::new("/videos/Tatil.out");
+        passes(
+            &preset(output),
+            input,
+            output_path,
+            Path::new("/tmp/job"),
+            HwAccel::Off,
+            extra,
+        )
+    }
+
+    #[test]
+    fn trim_seeks_before_the_input_and_limits_the_length_after_it() {
+        let args = &trimmed(OutputType::Mp4, 12.5, 198.0).unwrap()[0].args;
+        let i = args.iter().position(|a| a == "-i").unwrap();
+        assert_eq!(&args[i - 2..i], ["-ss", "12.500"]);
+        assert_eq!(&args[i + 2..i + 4], ["-t", "198.000"]);
+    }
+
+    #[test]
+    fn trim_applies_to_both_gif_passes() {
+        let passes = trimmed(OutputType::Gif, 1.0, 2.0).unwrap();
+        for pass in &passes {
+            let i = pass.args.iter().position(|a| a == "-i").unwrap();
+            assert_eq!(&pass.args[i - 2..i], ["-ss", "1.000"], "{}", pass.name);
+            assert!(
+                pass.args.windows(2).any(|w| w == ["-t", "2.000"]),
+                "{}",
+                pass.name
+            );
+        }
+    }
+
+    #[test]
+    fn trim_length_comes_after_every_input() {
+        // An option before `-i` applies to that input: `-t` before the palette would cut the palette.
+        let gif = &trimmed(OutputType::Gif, 1.0, 2.0).unwrap()[1].args;
+        let last_input = gif.iter().rposition(|a| a == "-i").unwrap();
+        let t = gif.iter().position(|a| a == "-t").unwrap();
+        assert!(t > last_input + 1, "{gif:?}");
+    }
+
+    #[test]
+    fn trim_with_no_length_is_refused() {
+        assert!(matches!(
+            trimmed(OutputType::Mp4, 5.0, 0.0),
+            Err(Error::InvalidSetting { .. })
+        ));
+    }
+
+    #[test]
+    fn trim_before_the_start_is_refused() {
+        assert!(matches!(
+            trimmed(OutputType::Mp3, -1.0, 4.0),
+            Err(Error::InvalidSetting { .. })
+        ));
+    }
+
+    #[test]
+    fn no_trim_adds_no_arguments() {
+        let input = Path::new("/videos/Tatil.mov");
+        let args = &passes(
+            &preset(OutputType::Mp4),
+            input,
+            Path::new("/o.mp4"),
+            Path::new("/t"),
+            HwAccel::Off,
+            Extra::default(),
+        )
+        .unwrap()[0]
+            .args;
+        assert!(!args.iter().any(|a| a == "-ss" || a == "-t"));
+    }
 
     #[test]
     fn split_args_groups_quoted_text_and_drops_extra_spaces() {

@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
 use crate::ffmpeg::HwAccel;
+use crate::ffmpeg::Trim;
 use crate::preset::Preset;
 use crate::{Error, job};
 
@@ -15,6 +16,8 @@ pub struct Task {
     pub id: u64,
     pub preset: Preset,
     pub input: PathBuf,
+    /// Converts only this part of a video or sound.
+    pub trim: Option<Trim>,
     pub cancel: Arc<AtomicBool>,
 }
 
@@ -113,6 +116,7 @@ fn run(ffmpeg: &Path, hw: HwAccel, task: &Task, on_event: &OnEvent) {
                 &task.input,
                 &outputs,
                 hw,
+                task.trim,
                 &task.cancel,
                 |step, fraction| on_event(task.id, Event::Progress { step, fraction }),
             )?;
@@ -156,6 +160,7 @@ mod tests {
                 preset: preset.clone(),
                 // Not a .wav: the preset refuses it before anything runs.
                 input: PathBuf::from("clip.mov"),
+                trim: None,
                 cancel: Arc::new(AtomicBool::new(id == 2)),
             });
         }

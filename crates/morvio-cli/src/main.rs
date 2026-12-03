@@ -146,6 +146,7 @@ fn convert_all(
             id,
             preset: preset.clone(),
             input: file.clone(),
+            trim: None,
             cancel: Arc::clone(&cancel),
         });
     }

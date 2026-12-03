@@ -4,7 +4,7 @@
 use std::path::{MAIN_SEPARATOR_STR, Path};
 
 use morvio_core::OutputType;
-use morvio_core::ffmpeg::{self, HwAccel, split_args};
+use morvio_core::ffmpeg::{self, Extra, HwAccel, split_args};
 use morvio_core::preset::{self, Preset};
 use serde::Deserialize;
 
@@ -76,7 +76,7 @@ fn ffmpeg_arguments_match_the_csharp_app_for_every_default_preset() {
         };
 
         let actual: Vec<(String, Vec<String>, String)> =
-            ffmpeg::passes(preset, &input, &output, temp, hw)
+            ffmpeg::passes(preset, &input, &output, temp, hw, Extra::default())
                 .unwrap()
                 .iter()
                 .map(|pass| {

@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use morvio_core::ffmpeg::{self, HwAccel};
+use morvio_core::ffmpeg::{self, HwAccel, Trim};
 use morvio_core::queue::{self, Event, Queue, Task};
 use morvio_core::{Error, OutputType, Preset, import, output_path, preset};
 use serde::{Deserialize, Serialize};
@@ -185,6 +185,9 @@ struct ConvertRequest {
     path: PathBuf,
     /// The recipe as the window shows it, with this file's edits.
     preset: Preset,
+    /// The part of the file to convert, when it is trimmed.
+    #[serde(default)]
+    trim: Option<Trim>,
 }
 
 /// Starts converting the files; returns their job ids, in order.
@@ -192,7 +195,7 @@ struct ConvertRequest {
 fn convert(app: AppHandle, files: Vec<ConvertRequest>) -> Vec<u64> {
     files
         .into_iter()
-        .map(|file| add_job(&app, Ok(file.preset), file.path))
+        .map(|file| add_job(&app, Ok(file.preset), file.path, file.trim))
         .collect()
 }
 
@@ -323,13 +326,18 @@ fn handle_launch(app: &AppHandle, args: &[String], cwd: &Path) {
     if let Some(name) = preset {
         let found = preset::find(&lock(&app.state::<AppState>().presets), &name).cloned();
         for file in files {
-            add_job(app, found.clone().ok_or_else(|| name.clone()), file);
+            add_job(app, found.clone().ok_or_else(|| name.clone()), file, None);
         }
     }
 }
 
 /// Queues `input`; `preset` is the recipe to use, or the name of one that does not exist.
-fn add_job(app: &AppHandle, preset: Result<Preset, String>, input: PathBuf) -> u64 {
+fn add_job(
+    app: &AppHandle,
+    preset: Result<Preset, String>,
+    input: PathBuf,
+    trim: Option<Trim>,
+) -> u64 {
     stop_pending_exit(app);
     let state = app.state::<AppState>();
     let id = state.next_id.fetch_add(1, Ordering::Relaxed);
@@ -364,6 +372,7 @@ fn add_job(app: &AppHandle, preset: Result<Preset, String>, input: PathBuf) -> u
             id,
             preset,
             input,
+            trim,
             cancel,
         });
     }
