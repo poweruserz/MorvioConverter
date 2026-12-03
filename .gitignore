@@ -200,3 +200,6 @@ Certificate/*
 
 # Rust
 /target/
+
+# Tauri writes its permission schemas here on every build.
+/app/src-tauri/gen/

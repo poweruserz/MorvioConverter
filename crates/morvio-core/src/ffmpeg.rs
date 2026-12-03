@@ -13,7 +13,8 @@ const MP3_METADATA_ARGS: &str = "-id3v2_version 3 -write_id3v1 1";
 const AAC_METADATA_ARGS: &str = "-write_apetag 1";
 
 /// GPU encoder for H.264 (mp4, mkv). Other outputs ignore it.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
 pub enum HwAccel {
     #[default]
     Off,
@@ -32,6 +33,22 @@ pub struct Pass {
 
 /// The ffmpeg passes that convert `input` into `output` with `preset`.
 /// `temp_dir` holds intermediate files (the gif palette); it must be private to this job.
+/// `chosen`, else `$MORVIO_FFMPEG`, else an ffmpeg next to this executable, else `ffmpeg` from PATH.
+pub fn locate(chosen: Option<PathBuf>) -> PathBuf {
+    let exe_name = if cfg!(windows) {
+        "ffmpeg.exe"
+    } else {
+        "ffmpeg"
+    };
+    chosen
+        .or_else(|| std::env::var_os("MORVIO_FFMPEG").map(PathBuf::from))
+        .or_else(|| {
+            let beside = std::env::current_exe().ok()?.with_file_name(exe_name);
+            beside.is_file().then_some(beside)
+        })
+        .unwrap_or_else(|| PathBuf::from("ffmpeg"))
+}
+
 pub fn passes(
     preset: &Preset,
     input: &Path,

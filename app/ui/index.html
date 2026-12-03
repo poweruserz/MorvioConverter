@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Morvio Converter</title>
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="progress.js"></script>
+  </head>
+  <body class="progress-page">
+    <header>
+      <h1 data-i18n="ConversionQueueTitle"></h1>
+      <button id="open-settings" class="icon" data-i18n-title="SettingsButtonTooltip" aria-label="Settings">⚙</button>
+    </header>
+    <ul id="jobs"></ul>
+    <footer id="countdown" aria-live="polite"></footer>
+    <template id="job">
+      <li class="job">
+        <div class="texts">
+          <div class="name"></div>
+          <div class="from"></div>
+          <progress max="1" value="0"></progress>
+          <div class="state"></div>
+        </div>
+        <button class="cancel icon" data-i18n-title="CancelJobTooltip" aria-label="Cancel">✕</button>
+      </li>
+    </template>
+  </body>
+</html>

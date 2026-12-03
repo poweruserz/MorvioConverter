@@ -7,6 +7,9 @@ pub enum Error {
     #[error("invalid preset file: {0}")]
     Presets(#[from] toml::de::Error),
 
+    #[error("cannot write the presets: {0}")]
+    SavePresets(#[from] toml::ser::Error),
+
     #[error("cannot read the settings file: {0}")]
     SettingsXml(String),
 

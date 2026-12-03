@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Morvio Converter</title>
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="settings.js"></script>
+  </head>
+  <body class="settings-page">
+    <header><h1 data-i18n="Settings"></h1></header>
+    <p id="notice" class="notice" hidden></p>
+    <main>
+      <section class="presets">
+        <h2 data-i18n="ConversionPresets"></h2>
+        <div class="preset-columns">
+          <div class="preset-list-column">
+            <ul id="preset-list" role="listbox"></ul>
+            <div class="toolbar">
+              <button id="add" class="icon" data-i18n-title="AddNewPreset">＋</button>
+              <button id="duplicate" class="icon" data-i18n-title="DuplicatePreset">⧉</button>
+              <button id="remove" class="icon" data-i18n-title="RemoveSelectedPreset">−</button>
+              <button id="up" class="icon" data-i18n-title="MoveUpSelectedPreset">↑</button>
+              <button id="down" class="icon" data-i18n-title="MoveDownSelectedPreset">↓</button>
+            </div>
+          </div>
+          <div id="preset-form" class="form"></div>
+        </div>
+      </section>
+      <section class="application form">
+        <h2 data-i18n="Application"></h2>
+        <label><span data-i18n="Language"></span><select id="language"></select></label>
+        <label><span data-i18n="MaximumNumberOfSimultaneousConversions"></span><input id="max-simultaneous" type="number" min="1" /></label>
+        <label><span data-i18n="HardwareAccelerationMode"></span><select id="hardware-acceleration"></select></label>
+        <label class="check"><input id="exit-when-done" type="checkbox" /><span data-i18n="AutomaticallyExitWhenAllConversionsFinished"></span></label>
+        <label><span data-i18n="ExitWaitingDuration"></span><input id="exit-delay" type="number" min="0" max="10" /></label>
+      </section>
+    </main>
+    <footer>
+      <span id="error" class="error" role="alert"></span>
+      <button id="save" class="primary" data-i18n="Save"></button>
+    </footer>
+  </body>
+</html>

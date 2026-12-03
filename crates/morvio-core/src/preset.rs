@@ -2,14 +2,14 @@
 
 use std::path::PathBuf;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::Error;
 
 const DEFAULT_PRESETS: &str = include_str!("../presets/default.toml");
 
 /// The file type a preset produces; its lowercase name is the output file extension.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum OutputType {
     Aac,
@@ -32,6 +32,26 @@ pub enum OutputType {
 }
 
 impl OutputType {
+    pub const ALL: [Self; 17] = [
+        Self::Aac,
+        Self::Avi,
+        Self::Avif,
+        Self::Flac,
+        Self::Gif,
+        Self::Ico,
+        Self::Jpg,
+        Self::Mkv,
+        Self::Mp3,
+        Self::Mp4,
+        Self::Ogg,
+        Self::Ogv,
+        Self::Pdf,
+        Self::Png,
+        Self::Wav,
+        Self::Webm,
+        Self::Webp,
+    ];
+
     pub fn extension(self) -> &'static str {
         match self {
             Self::Aac => "aac",
@@ -56,7 +76,7 @@ impl OutputType {
 }
 
 /// What happens to the input file after a successful conversion.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PostAction {
     #[default]
@@ -66,7 +86,7 @@ pub enum PostAction {
 }
 
 /// Audio encoding; names match the C# app's `EncodingMode` so its settings import unchanged.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
 pub enum EncodingMode {
     #[default]
     Wav8,
@@ -84,7 +104,7 @@ pub enum EncodingMode {
 }
 
 /// x264 speed/size trade-off.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
 pub enum VideoEncodingSpeed {
     #[default]
     UltraFast,
@@ -99,7 +119,7 @@ pub enum VideoEncodingSpeed {
 }
 
 /// Preset settings. Like the C# app, a missing setting reads as 0, `false`, "" or the first enum value.
-#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Settings {
     pub audio_encoding_mode: EncodingMode,
@@ -122,7 +142,7 @@ pub struct Settings {
 }
 
 /// A named conversion: which inputs it takes, what it outputs and with which settings.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Preset {
     /// Full name; `/` separates the menu folders, e.g. `Audio/To Mp3`.
@@ -154,7 +174,7 @@ impl Preset {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct PresetFile {
     #[serde(default, rename = "preset")]
@@ -171,23 +191,47 @@ pub fn defaults() -> Result<Vec<Preset>, Error> {
     parse(DEFAULT_PRESETS)
 }
 
-/// Where the user's presets are kept (`morvio import-settings` writes there).
+/// Where the user's presets are kept: the app's settings window and `morvio import-settings` write there.
 pub fn user_presets_path() -> Option<PathBuf> {
     dirs::config_dir().map(|dir| dir.join("Morvio").join("presets.toml"))
 }
 
-/// The user's presets, then the default presets they do not replace (same name), as the C# app merges them.
+/// The user's presets file, which holds the whole list once written; the defaults until then.
+// shortcut: default presets added in later versions do not reach a user who has the file; merge them on upgrade.
 pub fn load() -> Result<Vec<Preset>, Error> {
-    let mut presets = match user_presets_path() {
-        Some(path) if path.is_file() => parse(&std::fs::read_to_string(path)?)?,
-        _ => Vec::new(),
-    };
+    match user_presets_path() {
+        Some(path) if path.is_file() => parse(&std::fs::read_to_string(path)?),
+        _ => defaults(),
+    }
+}
+
+/// `presets`, then the default presets they do not replace (same name), as the C# app merges them.
+pub fn with_defaults(mut presets: Vec<Preset>) -> Result<Vec<Preset>, Error> {
     let defaults: Vec<Preset> = defaults()?
         .into_iter()
         .filter(|d| presets.iter().all(|p| p.name != d.name))
         .collect();
     presets.extend(defaults);
     Ok(presets)
+}
+
+/// `presets` as a preset file.
+pub fn to_toml(presets: &[Preset]) -> Result<String, Error> {
+    Ok(toml::to_string(&PresetFile {
+        presets: presets.to_vec(),
+    })?)
+}
+
+/// Writes `presets` as the user's presets file, replacing it whole so a crash cannot leave half a file.
+pub fn save(presets: &[Preset]) -> Result<PathBuf, Error> {
+    let path = user_presets_path().ok_or(Error::MissingFolder("config"))?;
+    if let Some(folder) = path.parent() {
+        std::fs::create_dir_all(folder)?;
+    }
+    let partial = path.with_extension("toml.partial");
+    std::fs::write(&partial, to_toml(presets)?)?;
+    std::fs::rename(&partial, &path)?;
+    Ok(path)
 }
 
 /// Finds a preset by exact full name, else by full or short name ignoring case.
@@ -219,6 +263,12 @@ mod tests {
         let text =
             "[[preset]]\nname = \"x\"\noutput = \"mp3\"\n[preset.settings]\naudio_bitrat = 1\n";
         assert!(parse(text).is_err());
+    }
+
+    #[test]
+    fn presets_round_trip_through_toml() {
+        let presets = defaults().unwrap();
+        assert_eq!(parse(&to_toml(&presets).unwrap()).unwrap(), presets);
     }
 
     #[test]

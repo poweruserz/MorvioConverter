@@ -18,22 +18,22 @@ pub fn csharp_settings_path() -> Option<PathBuf> {
     dirs::data_local_dir().map(|dir| dir.join("MorvioConverter").join("Settings.user.xml"))
 }
 
-/// The user's presets from a C# settings file, as TOML for `presets.toml`.
-/// The C# app's own default presets are left out: Morvio ships its own.
-pub fn user_presets_toml(xml: &str) -> Result<String, Error> {
-    let presets = preset_tables(xml, false)?
-        .into_iter()
-        .map(Value::Table)
-        .collect();
-    let file = Table::from_iter([("preset".to_owned(), Value::Array(presets))]);
-    toml::to_string(&file).map_err(|e| Error::SettingsXml(e.to_string()))
-}
-
 /// The presets of a C# settings file; its default presets only if `include_defaults`.
 pub fn presets(xml: &str, include_defaults: bool) -> Result<Vec<Preset>, Error> {
     preset_tables(xml, include_defaults)?
         .into_iter()
         .map(|table| Ok(Value::Table(table).try_into()?))
+        .collect()
+}
+
+/// The settings a new preset of type `output` starts with: the ones that type uses, at their defaults.
+pub fn type_settings(output: OutputType) -> Result<Table, Error> {
+    type_defaults(output)
+        .iter()
+        .map(|&(key, raw)| {
+            let (toml_key, value) = setting_value(key, raw)?;
+            Ok((toml_key.to_owned(), value))
+        })
         .collect()
 }
 
@@ -341,7 +341,7 @@ mod tests {
   </ConversionPreset>
 </Settings>"#;
         let imported = presets(xml, false).unwrap();
-        let reparsed = preset::parse(&user_presets_toml(xml).unwrap()).unwrap();
+        let reparsed = preset::parse(&preset::to_toml(&imported).unwrap()).unwrap();
         let p = &imported[0];
         let expected = (1, vec!["mov".to_owned()], 0.5, 96, 28, "".to_owned());
         let actual = (

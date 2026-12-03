@@ -1,0 +1,25 @@
+[package]
+name = "morvio-app"
+description = "Morvio Converter's desktop app: conversion progress and settings"
+version.workspace = true
+edition.workspace = true
+# tauri-plugin-mcp-bridge needs 1.90.
+rust-version = "1.90"
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2.6.3", features = [] }
+
+[dependencies]
+morvio-core = { path = "../../crates/morvio-core" }
+serde = { version = "1.0.229", features = ["derive"] }
+tauri = { version = "2.11.6", features = [] }
+# Lets the Tauri MCP server drive the app; registered in debug builds only.
+tauri-plugin-mcp-bridge = "0.13.2"
+tauri-plugin-single-instance = "2.4.5"
+toml = "1.2.3"
+
+[lints]
+workspace = true

@@ -11,6 +11,7 @@ pub mod import;
 pub mod job;
 pub mod output_path;
 pub mod preset;
+pub mod queue;
 
 pub use error::Error;
 pub use preset::{OutputType, Preset};

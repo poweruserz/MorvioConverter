@@ -1,0 +1,256 @@
+/* Logical properties (inline-start/end) keep the layout mirrored in right-to-left languages. */
+:root {
+  color-scheme: light dark;
+  --accent: #2b7bd6;
+  --muted: #6b7280;
+  --line: color-mix(in srgb, currentColor 15%, transparent);
+  --surface: color-mix(in srgb, currentColor 4%, transparent);
+  font-family: system-ui, 'Segoe UI', sans-serif;
+  font-size: 14px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+header,
+footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+}
+
+header {
+  border-block-end: 1px solid var(--line);
+}
+
+footer {
+  border-block-start: 1px solid var(--line);
+  justify-content: flex-end;
+  min-height: 2.5em;
+}
+
+h1 {
+  font-size: 1.15em;
+  margin: 0;
+  flex: 1;
+}
+
+h2 {
+  font-size: 1em;
+  margin: 0 0 8px;
+}
+
+button {
+  font: inherit;
+  padding: 5px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: inherit;
+  cursor: pointer;
+}
+
+button.icon {
+  padding: 2px 8px;
+  min-width: 2em;
+}
+
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+}
+
+button:focus-visible,
+li:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* Progress window */
+#jobs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.job {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-block-end: 1px solid var(--line);
+}
+
+.job .texts {
+  flex: 1;
+  min-width: 0;
+}
+
+.job .name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.job .from,
+.job .state {
+  color: var(--muted);
+  font-size: 0.9em;
+}
+
+.job progress {
+  width: 100%;
+  margin: 4px 0;
+  accent-color: var(--accent);
+}
+
+.job[data-state='done'] progress {
+  accent-color: #2e9d4f;
+}
+
+.job[data-state='failed'] progress,
+.job[data-state='cancelled'] progress {
+  display: none;
+}
+
+.job[data-state='failed'] .state {
+  color: #c62828;
+}
+
+/* Settings window */
+main {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  display: grid;
+  gap: 24px;
+}
+
+.notice {
+  margin: 0;
+  padding: 8px 16px;
+  background: color-mix(in srgb, #f5a623 25%, transparent);
+}
+
+.preset-columns {
+  display: grid;
+  grid-template-columns: minmax(200px, 1fr) 2fr;
+  gap: 16px;
+}
+
+#preset-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  height: 380px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+#preset-list li {
+  padding: 4px 8px;
+  cursor: pointer;
+}
+
+#preset-list li[aria-selected='true'] {
+  background: var(--accent);
+  color: white;
+}
+
+#preset-list .folder {
+  opacity: 0.6;
+}
+
+.toolbar {
+  display: flex;
+  gap: 4px;
+  margin-block-start: 6px;
+}
+
+.form {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+
+.form > label:not(.check) {
+  display: grid;
+  grid-template-columns: 14em 1fr;
+  align-items: center;
+  gap: 8px;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+input:not([type='checkbox']):not([type='range']),
+select {
+  font: inherit;
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  min-width: 0;
+}
+
+.slider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.slider input {
+  flex: 1;
+}
+
+.slider output {
+  min-width: 5em;
+  text-align: end;
+}
+
+.inputs {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  display: grid;
+  gap: 6px;
+}
+
+.input-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.input-group strong {
+  flex-basis: 100%;
+  font-size: 0.9em;
+}
+
+.error {
+  color: #c62828;
+  flex: 1;
+}
+
+.empty {
+  color: var(--muted);
+}

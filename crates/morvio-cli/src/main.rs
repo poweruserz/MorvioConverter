@@ -1,13 +1,14 @@
 //! `morvio`: convert files with Morvio Converter presets from the command line.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use anyhow::{Context, bail};
 use clap::{Parser, Subcommand, ValueEnum};
-use morvio_core::ffmpeg::HwAccel;
-use morvio_core::{Preset, import, job, preset};
+use morvio_core::ffmpeg::{self, HwAccel};
+use morvio_core::queue::{self, Event, Queue, Task};
+use morvio_core::{Preset, import, preset};
 
 #[derive(Parser)]
 #[command(
@@ -89,7 +90,7 @@ fn main() -> anyhow::Result<()> {
                 Gpu::Cuda => HwAccel::Cuda,
                 Gpu::Amf => HwAccel::Amf,
             };
-            convert_all(preset, &files, &ffmpeg_exe(ffmpeg), hw, jobs)
+            convert_all(preset, &files, ffmpeg::locate(ffmpeg), hw, jobs)
         }
     }
 }
@@ -97,7 +98,7 @@ fn main() -> anyhow::Result<()> {
 fn convert_all(
     preset: &Preset,
     files: &[PathBuf],
-    ffmpeg: &Path,
+    ffmpeg: PathBuf,
     hw: HwAccel,
     jobs: Option<usize>,
 ) -> anyhow::Result<()> {
@@ -106,44 +107,51 @@ fn convert_all(
     ctrlc::set_handler(move || on_ctrl_c.store(true, Ordering::Relaxed))
         .context("cannot handle Ctrl+C")?;
 
-    let half_cores = std::thread::available_parallelism().map_or(1, |n| n.get() / 2);
-    let workers = jobs.unwrap_or(half_cores).clamp(1, files.len());
+    let workers = jobs
+        .unwrap_or_else(queue::default_workers)
+        .clamp(1, files.len());
     let show_progress = files.len() == 1;
-    let next = AtomicUsize::new(0);
-    let failed = AtomicUsize::new(0);
+    let failed = Arc::new(AtomicUsize::new(0));
+    let names: Arc<[PathBuf]> = files.into();
 
-    std::thread::scope(|scope| {
-        for _ in 0..workers {
-            scope.spawn(|| {
-                while let Some(file) = files.get(next.fetch_add(1, Ordering::Relaxed)) {
-                    let result = job::prepare(preset, file).and_then(|outputs| {
-                        job::convert(ffmpeg, preset, file, &outputs, hw, &cancel, |pass, done| {
-                            if show_progress {
-                                eprint!("\r{pass}: {:3.0}%", done * 100.0);
-                            }
-                        })
-                        .map(|()| outputs)
-                    });
-                    if show_progress {
-                        eprintln!();
-                    }
-                    match result {
-                        Ok(outputs) => {
-                            let names: Vec<String> =
-                                outputs.iter().map(|o| o.display().to_string()).collect();
-                            println!("{} -> {}", file.display(), names.join(", "));
-                        }
-                        Err(error) => {
-                            eprintln!("{}: {error}", file.display());
-                            failed.fetch_add(1, Ordering::Relaxed);
-                        }
-                    }
+    let on_failed = Arc::clone(&failed);
+    let queue = Queue::new(workers, ffmpeg, hw, move |id, event| {
+        let file = names[usize::try_from(id).unwrap_or_default()].display();
+        match event {
+            Event::Started { .. } => {}
+            Event::Progress { step, fraction } => {
+                if show_progress {
+                    eprint!("\r{step}: {:3.0}%", fraction * 100.0);
                 }
-            });
+            }
+            Event::Done { outputs } => {
+                if show_progress {
+                    eprintln!();
+                }
+                let outputs: Vec<String> =
+                    outputs.iter().map(|o| o.display().to_string()).collect();
+                println!("{file} -> {}", outputs.join(", "));
+            }
+            Event::Failed { error } => {
+                if show_progress {
+                    eprintln!();
+                }
+                eprintln!("{file}: {error}");
+                on_failed.fetch_add(1, Ordering::Relaxed);
+            }
         }
     });
+    for (id, file) in (0..).zip(files) {
+        queue.push(Task {
+            id,
+            preset: preset.clone(),
+            input: file.clone(),
+            cancel: Arc::clone(&cancel),
+        });
+    }
+    queue.finish();
 
-    match failed.into_inner() {
+    match failed.load(Ordering::Relaxed) {
         0 => Ok(()),
         n => bail!("{n} of {} files failed", files.len()),
     }
@@ -164,26 +172,10 @@ fn import_settings(file: Option<PathBuf>) -> anyhow::Result<()> {
 
     let xml = std::fs::read_to_string(&file)
         .with_context(|| format!("cannot read {}", file.display()))?;
-    let count = import::presets(&xml, false)?.len();
-    if let Some(folder) = target.parent() {
-        std::fs::create_dir_all(folder)?;
-    }
-    std::fs::write(&target, import::user_presets_toml(&xml)?)?;
+    // The C# app's own default presets are left out: Morvio ships its own.
+    let imported = import::presets(&xml, false)?;
+    let count = imported.len();
+    let target = preset::save(&preset::with_defaults(imported)?)?;
     println!("{count} presets imported to {}", target.display());
     Ok(())
-}
-
-/// `--ffmpeg`, else `$MORVIO_FFMPEG`, else an ffmpeg next to this executable, else `ffmpeg` from PATH.
-fn ffmpeg_exe(flag: Option<PathBuf>) -> PathBuf {
-    let exe_name = if cfg!(windows) {
-        "ffmpeg.exe"
-    } else {
-        "ffmpeg"
-    };
-    flag.or_else(|| std::env::var_os("MORVIO_FFMPEG").map(PathBuf::from))
-        .or_else(|| {
-            let beside = std::env::current_exe().ok()?.with_file_name(exe_name);
-            beside.is_file().then_some(beside)
-        })
-        .unwrap_or_else(|| PathBuf::from("ffmpeg"))
 }

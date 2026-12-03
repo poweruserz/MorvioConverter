@@ -34,7 +34,8 @@ jobs:
       - name: Install ffmpeg
         run: |
           case "$RUNNER_OS" in
-            Linux) sudo apt-get update && sudo apt-get install -y ffmpeg ;;
+            # WebKitGTK for the Tauri app.
+            Linux) sudo apt-get update && sudo apt-get install -y ffmpeg libwebkit2gtk-4.1-dev ;;
             # Homebrew's ffmpeg has no vorbis, theora or rubberband, which the Ogg, WebM and pitch presets use.
             macOS) brew install ffmpeg-full && echo "$(brew --prefix ffmpeg-full)/bin" >> "$GITHUB_PATH" ;;
             Windows) choco install ffmpeg -y --no-progress ;;
