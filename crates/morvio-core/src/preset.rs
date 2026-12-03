@@ -1,0 +1,211 @@
+//! Conversion presets, as stored in TOML (`presets/default.toml` ships the defaults).
+
+use serde::Deserialize;
+
+use crate::Error;
+
+const DEFAULT_PRESETS: &str = include_str!("../presets/default.toml");
+
+/// The file type a preset produces; its lowercase name is the output file extension.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum OutputType {
+    Aac,
+    Avi,
+    Avif,
+    Flac,
+    Gif,
+    Ico,
+    Jpg,
+    Mkv,
+    Mp3,
+    Mp4,
+    Ogg,
+    Ogv,
+    Pdf,
+    Png,
+    Wav,
+    Webm,
+    Webp,
+}
+
+impl OutputType {
+    pub fn extension(self) -> &'static str {
+        match self {
+            Self::Aac => "aac",
+            Self::Avi => "avi",
+            Self::Avif => "avif",
+            Self::Flac => "flac",
+            Self::Gif => "gif",
+            Self::Ico => "ico",
+            Self::Jpg => "jpg",
+            Self::Mkv => "mkv",
+            Self::Mp3 => "mp3",
+            Self::Mp4 => "mp4",
+            Self::Ogg => "ogg",
+            Self::Ogv => "ogv",
+            Self::Pdf => "pdf",
+            Self::Png => "png",
+            Self::Wav => "wav",
+            Self::Webm => "webm",
+            Self::Webp => "webp",
+        }
+    }
+}
+
+/// What happens to the input file after a successful conversion.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PostAction {
+    #[default]
+    None,
+    MoveInArchiveFolder,
+    Delete,
+}
+
+/// Audio encoding; names match the C# app's `EncodingMode` so its settings import unchanged.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+pub enum EncodingMode {
+    #[default]
+    Wav8,
+    Wav16,
+    Wav24,
+    Wav32,
+    #[serde(rename = "Mp3VBR")]
+    Mp3Vbr,
+    #[serde(rename = "Mp3CBR")]
+    Mp3Cbr,
+    #[serde(rename = "OggVBR")]
+    OggVbr,
+    #[serde(rename = "AacVBR")]
+    AacVbr,
+}
+
+/// x264 speed/size trade-off.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+pub enum VideoEncodingSpeed {
+    #[default]
+    UltraFast,
+    SuperFast,
+    VeryFast,
+    Faster,
+    Fast,
+    Medium,
+    Slow,
+    Slower,
+    VerySlow,
+}
+
+/// Preset settings. Like the C# app, a missing setting reads as 0, `false`, "" or the first enum value.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Settings {
+    pub audio_encoding_mode: EncodingMode,
+    pub audio_bitrate: i32,
+    pub audio_channel_count: i32,
+    pub image_quality: i32,
+    pub image_scale: f32,
+    pub image_rotation: f32,
+    pub image_clamp_size_power_of2: bool,
+    pub image_maximum_size: i32,
+    pub video_quality: i32,
+    pub video_encoding_speed: VideoEncodingSpeed,
+    pub video_scale: f32,
+    pub video_rotation: f32,
+    pub video_frames_per_second: i32,
+    pub ffmpeg_custom_command: String,
+    pub enable_audio: bool,
+    pub enable_video: bool,
+    pub enable_ffmpeg_custom_command: bool,
+}
+
+/// A named conversion: which inputs it takes, what it outputs and with which settings.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Preset {
+    /// Full name; `/` separates the menu folders, e.g. `Audio/To Mp3`.
+    pub name: String,
+    pub output: OutputType,
+    /// Accepted input extensions, lowercase, without the dot.
+    #[serde(default)]
+    pub inputs: Vec<String>,
+    /// Output file name template, see [`crate::output_path`].
+    #[serde(default)]
+    pub template: String,
+    #[serde(default)]
+    pub post_action: PostAction,
+    #[serde(default)]
+    pub settings: Settings,
+}
+
+impl Preset {
+    /// The name without its folders.
+    pub fn short_name(&self) -> &str {
+        self.name.rsplit('/').next().unwrap_or(&self.name)
+    }
+
+    /// Whether files with this extension (any case, no dot) can be converted with this preset.
+    pub fn accepts(&self, extension: &str) -> bool {
+        self.inputs
+            .iter()
+            .any(|input| input.eq_ignore_ascii_case(extension))
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PresetFile {
+    #[serde(default, rename = "preset")]
+    presets: Vec<Preset>,
+}
+
+/// Parses a preset file (`[[preset]]` tables).
+pub fn parse(toml_text: &str) -> Result<Vec<Preset>, Error> {
+    Ok(toml::from_str::<PresetFile>(toml_text)?.presets)
+}
+
+/// The presets Morvio ships with.
+pub fn defaults() -> Result<Vec<Preset>, Error> {
+    parse(DEFAULT_PRESETS)
+}
+
+/// Finds a preset by exact full name, else by full or short name ignoring case.
+pub fn find<'a>(presets: &'a [Preset], name: &str) -> Option<&'a Preset> {
+    presets.iter().find(|p| p.name == name).or_else(|| {
+        presets.iter().find(|p| {
+            p.name.eq_ignore_ascii_case(name) || p.short_name().eq_ignore_ascii_case(name)
+        })
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_presets_parse() {
+        assert_eq!(defaults().map(|p| p.len()).ok(), Some(76));
+    }
+
+    #[test]
+    fn missing_settings_read_as_zero_false_and_first_variant() {
+        let presets = parse("[[preset]]\nname = \"x\"\noutput = \"mp3\"\n").unwrap();
+        assert_eq!(presets[0].settings, Settings::default());
+    }
+
+    #[test]
+    fn unknown_setting_is_rejected() {
+        let text =
+            "[[preset]]\nname = \"x\"\noutput = \"mp3\"\n[preset.settings]\naudio_bitrat = 1\n";
+        assert!(parse(text).is_err());
+    }
+
+    #[test]
+    fn find_falls_back_to_short_name_ignoring_case() {
+        let presets = parse("[[preset]]\nname = \"Audio/To Mp3\"\noutput = \"mp3\"\n").unwrap();
+        assert_eq!(
+            find(&presets, "to mp3").map(|p| p.name.as_str()),
+            Some("Audio/To Mp3")
+        );
+    }
+}

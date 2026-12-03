@@ -1,0 +1,60 @@
+name: Rust
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Rust toolchain
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          rustup component add clippy rustfmt
+
+      - name: Install ffmpeg
+        run: |
+          case "$RUNNER_OS" in
+            Linux) sudo apt-get update && sudo apt-get install -y ffmpeg ;;
+            macOS) brew install ffmpeg ;;
+            Windows) choco install ffmpeg -y --no-progress ;;
+          esac
+          ffmpeg -version | head -1
+
+      - name: Format
+        if: runner.os == 'Linux'
+        run: cargo fmt --all --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Test
+        run: cargo test --workspace --locked
+
+      - name: Convert a clip with the To Mp4 preset
+        run: |
+          mkdir -p e2e && cd e2e
+          ffmpeg -loglevel error -f lavfi -i testsrc=duration=2:size=320x240:rate=25 \
+            -f lavfi -i sine=duration=2 -c:v mpeg4 -c:a aac klip.mov
+          cargo run -p morvio-cli --locked -- convert --preset "To Mp4" klip.mov
+          ffprobe -v error -show_entries stream=codec_name -of csv=p=0 klip.mp4 | tr -d '\r' | tee streams.txt
+          grep -qx h264 streams.txt && grep -qx aac streams.txt

@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Harvests the ffmpeg commands the C# app builds, as golden data for the Rust port.
+       Build the app first: Application/MorvioConverter/bin/x64/Release must exist. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <AppBin>..\..\Application\MorvioConverter\bin\x64\Release\</AppBin>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="MorvioConverter" HintPath="$(AppBin)MorvioConverter.exe" />
+    <Reference Include="MorvioConverterExtension" HintPath="$(AppBin)MorvioConverterExtension.dll" />
+    <Reference Include="CommunityToolkit.Mvvm" HintPath="$(AppBin)CommunityToolkit.Mvvm.dll" />
+    <Reference Include="System.ComponentModel.Annotations" HintPath="$(AppBin)System.ComponentModel.Annotations.dll" />
+    <Reference Include="WindowsBase" />
+    <Reference Include="PresentationCore" />
+    <Reference Include="PresentationFramework" />
+  </ItemGroup>
+</Project>
