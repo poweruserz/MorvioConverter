@@ -6,6 +6,7 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod history;
 mod previews;
 
 use std::collections::BTreeMap;
@@ -418,6 +419,18 @@ fn on_event(app: AppHandle, jobs: Arc<Mutex<Vec<Job>>>) -> impl Fn(u64, Event<'_
             }
             view.clone()
         };
+        // Recorded first, so a History open in the window finds it when the event comes.
+        if view.state == "done" {
+            app.state::<history::History>().add(history::Entry {
+                id: 0,
+                input: view.input.clone(),
+                outputs: view.outputs.clone(),
+                input_size: view.input_size,
+                output_size: view.output_size,
+                recipe: view.preset.clone(),
+                finished: history::now(),
+            });
+        }
         let _ = app.emit("job", &view);
         if matches!(view.state, "done" | "failed" | "cancelled") {
             exit_if_all_done(&app);
@@ -527,10 +540,17 @@ fn main() -> tauri::Result<()> {
             previews::preview,
             previews::filmstrip,
             previews::waveform,
-            previews::estimate
+            previews::estimate,
+            history::history,
+            history::forget,
+            history::open_path,
+            history::reveal_path
         ])
         .setup(move |app| {
             let handle = app.handle().clone();
+            app.manage(history::History::load(
+                settings_path().map(|path| path.with_file_name("history.json")),
+            ));
             let jobs = Arc::new(Mutex::new(Vec::new()));
             let workers = match settings.max_simultaneous {
                 0 => queue::default_workers(),

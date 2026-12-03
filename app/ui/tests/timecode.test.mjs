@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { clampTrim, formatTick, formatTime, parseTime, tickStep } from '../timecode.js';
+import { clampTrim, daysAgo, formatTick, formatTime, parseTime, tickStep } from '../timecode.js';
 
 test('turkish timecodes use a decimal comma', () => assert.equal(formatTime(68.4, 'tr-TR'), '01:08,40'));
 test('english timecodes use a decimal point', () => assert.equal(formatTime(222, 'en'), '03:42.00'));
@@ -21,3 +21,11 @@ test('typed times read with a decimal point', () => assert.equal(parseTime('1:02
 test('plain seconds are read too', () => assert.equal(parseTime('90', 'en'), 90));
 test('text that is not a time is refused', () => assert.equal(parseTime('1:xx', 'en'), null));
 test('seconds past 59 in a clock time are refused', () => assert.equal(parseTime('01:75', 'en'), null));
+
+const at = (...parts) => new Date(...parts).getTime() / 1000;
+
+test('a minute after midnight is still today', () => assert.equal(daysAgo(at(2026, 11, 3, 0, 1), new Date(2026, 11, 3, 23, 59)), 0));
+
+test('a minute before midnight is yesterday', () => assert.equal(daysAgo(at(2026, 11, 2, 23, 59), new Date(2026, 11, 3, 0, 1)), 1));
+
+test('days are counted across months', () => assert.equal(daysAgo(at(2026, 10, 30, 12), new Date(2026, 11, 3, 9)), 3));

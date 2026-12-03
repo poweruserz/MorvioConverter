@@ -1,5 +1,6 @@
 // The window: switching views, the language, the save bar and the exit countdown.
 
+import * as historyView from './history.js';
 import { t, useLanguage } from './i18n.js';
 import * as settingsView from './options.js';
 import * as queueView from './queue.js';
@@ -20,6 +21,7 @@ function showView(name) {
     else item.removeAttribute('aria-current');
   }
   for (const view of document.querySelectorAll('.view')) view.hidden = view.id !== `view-${name}`;
+  if (name === 'history') historyView.render();
   // As the C# app: looking at the presets or settings keeps the app from exiting on its own.
   invoke('keep_open');
 }
@@ -31,6 +33,7 @@ async function applyLanguage() {
   stageView.render();
   recipeView.render();
   recipesView.render();
+  historyView.render();
   settingsView.render();
 }
 

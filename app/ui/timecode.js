@@ -49,3 +49,9 @@ export function parseTime(text, locale) {
   if (numbers.slice(1).some((number) => number >= 60)) return null;
   return numbers.reduce((total, number) => total * 60 + number, 0);
 }
+
+/** Calendar days, in local time, from the day of `seconds` (since 1970) to the day of `now`: 0 is today. */
+export function daysAgo(seconds, now = new Date()) {
+  const day = (date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  return Math.round((day(now) - day(new Date(seconds * 1000))) / 86_400_000);
+}

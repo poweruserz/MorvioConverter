@@ -3150,6 +3150,7 @@ dependencies = [
  "base64 0.22.1",
  "morvio-core",
  "serde",
+ "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",

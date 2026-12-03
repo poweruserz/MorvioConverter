@@ -89,7 +89,12 @@
     "FitImpossible": "Too small for this length: at least {0}",
     "FitTarget": "Target size",
     "FitOther": "Another size",
-    "FitMegabytes": "Size in MB"
+    "FitMegabytes": "Size in MB",
+    "HistoryToday": "Today",
+    "HistoryYesterday": "Yesterday",
+    "HistoryMissing": "Moved or deleted",
+    "HistoryForget": "Remove from history",
+    "HistoryEmpty": "Nothing converted yet. Files you convert show up here."
   },
   "ar-EG": {
     "NavConvert": "تحويل",
@@ -1649,7 +1654,12 @@
     "FitImpossible": "Bu uzunluk için çok küçük: en az {0}",
     "FitTarget": "Hedef boyut",
     "FitOther": "Başka bir boyut",
-    "FitMegabytes": "MB cinsinden boyut"
+    "FitMegabytes": "MB cinsinden boyut",
+    "HistoryToday": "Bugün",
+    "HistoryYesterday": "Dün",
+    "HistoryMissing": "Taşınmış ya da silinmiş",
+    "HistoryForget": "Geçmişten kaldır",
+    "HistoryEmpty": "Henüz dönüştürülmüş dosya yok. Dönüştürdüğünüz dosyalar burada görünür."
   },
   "ur": {
     "NavConvert": "تبدیل کریں",
