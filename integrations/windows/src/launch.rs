@@ -49,6 +49,12 @@ pub fn start(app: &Path, recipe: Option<&str>, files: &[PathBuf]) -> std::io::Re
             command.arg(write_list(files)?);
         }
     }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        // CREATE_NO_WINDOW: a debug build is a console program, and would open an empty console.
+        command.creation_flags(0x0800_0000);
+    }
     command
         .stdin(Stdio::null())
         .stdout(Stdio::null())
