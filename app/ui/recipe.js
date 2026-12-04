@@ -6,6 +6,7 @@ import { defaultsOf, stepEditor, stepList, summaryText } from './editors.js';
 import { currentLocale, formatSize, t } from './i18n.js';
 import { data, save } from './store.js';
 import * as studio from './studio.js';
+import { kindLabel, recipeGroups } from './studio-pure.js';
 import { formatTime, parseTime } from './timecode.js';
 
 const column = document.getElementById('recipe');
@@ -33,7 +34,13 @@ function picker(files) {
   const common = files.slice(1).reduce((names, file) => names.filter((name) => file.names.includes(name)), files[0].names);
   if (!common.length) return element('p', { className: 'muted recipe-none', textContent: t('RecipeNoCommon') });
   const same = files.every((file) => file.recipeName === files[0].recipeName);
-  const select = element('select', { className: 'recipe-picker', ariaLabel: t('RecipeTitle') }, ...common.map((name) => element('option', { value: name, textContent: name })));
+  const outputOf = (name) => data.presets.find((preset) => preset.name === name)?.output ?? '';
+  const groups = recipeGroups(common.map((name) => ({ name, output: outputOf(name) })));
+  // Full names: a closed picker shows only the option, and "To Mp4" alone could be either.
+  const options = groups.map((group) =>
+    element('optgroup', { label: group.kind ? t(kindLabel(group.kind)) : group.folder }, ...group.items.map(({ recipe }) => element('option', { value: recipe.name, textContent: recipe.name }))),
+  );
+  const select = element('select', { className: 'recipe-picker', ariaLabel: t('RecipeTitle') }, ...options);
   if (!same) select.prepend(element('option', { value: '', textContent: '—', disabled: true }));
   select.value = same ? files[0].recipeName : '';
   select.disabled = files.some((file) => file.job);

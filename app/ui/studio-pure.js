@@ -1,5 +1,7 @@
 // The Studio's rules that need no window, so `node --test` can check them.
 
+import { kindOf } from './formats.js';
+
 // Formats most people want, so a new kind of file starts with one of them.
 const POPULAR = ['mp4', 'mp3', 'jpg', 'png', 'pdf'];
 
@@ -46,3 +48,26 @@ export function jobFile(files, job, dismissed) {
 
 /** What the stage's picture shows: the made file `output` from its start, or the original `path` at `playhead` (null: no timeline). */
 export const shownPicture = (which, output, path, playhead) => (which === 'result' ? { path: output, at: 0 } : { path, at: playhead });
+
+const KINDS = ['video', 'audio', 'image', 'document', 'other'];
+
+/** The text naming a kind of file in `recipeGroups`. */
+export const kindLabel = (kind) =>
+  ({ video: 'StringVideoName', audio: 'StringAudioName', image: 'StringImageName', document: 'StringDocumentName' })[kind] ?? 'StringMiscName';
+
+/**
+ * Recipes as the picker, the Recipes list and Explorer's right-click menu group them: those outside
+ * folders under what they make, then each top folder with the rest of the name, in file order.
+ * Gives `[{ kind | folder, items: [{ recipe, text }] }]`.
+ */
+export function recipeGroups(recipes) {
+  const groups = new Map(KINDS.map((kind) => [kind, { kind, items: [] }]));
+  for (const recipe of recipes) {
+    const slash = recipe.name.indexOf('/');
+    // A slash keeps a folder named "video" apart from the kind.
+    const key = slash < 0 ? kindOf(recipe.output) : `/${recipe.name.slice(0, slash)}`;
+    if (!groups.has(key)) groups.set(key, { folder: key.slice(1), items: [] });
+    groups.get(key).items.push({ recipe, text: recipe.name.slice(slash + 1) });
+  }
+  return [...groups.values()].filter((group) => group.items.length);
+}

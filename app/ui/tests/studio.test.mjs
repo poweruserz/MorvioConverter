@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { defaultRecipe, groupOf, jobFile, shownPicture } from '../studio-pure.js';
+import { defaultRecipe, groupOf, jobFile, recipeGroups, shownPicture } from '../studio-pure.js';
 
 const outputOf = (name) => name.slice(3).toLowerCase();
 
@@ -37,3 +37,30 @@ test('the Result button shows the made file from its start', () =>
 
 test('the Original button shows the file at the playhead', () =>
   assert.deepEqual(shownPicture('original', 'Tatil.mp4', 'Tatil.mov', 12.5), { path: 'Tatil.mov', at: 12.5 }));
+
+test('recipes outside folders group by what they make, then each folder', () =>
+  assert.deepEqual(
+    recipeGroups([
+      { name: 'To Mp3', output: 'mp3' },
+      { name: 'To Mp4', output: 'mp4' },
+      { name: 'Small/To Mp4', output: 'mp4' },
+      { name: 'To Gif', output: 'gif' },
+      { name: 'To Pdf', output: 'pdf' },
+      { name: 'To Mkv', output: 'mkv' },
+      { name: 'Small/Deep/To Webm', output: 'webm' },
+      { name: 'video/To Avi', output: 'avi' },
+    ]).map(({ kind, folder, items }) => [kind ?? `/${folder}`, items.map((item) => item.text)]),
+    [
+      ['video', ['To Mp4', 'To Mkv']],
+      ['audio', ['To Mp3']],
+      ['image', ['To Gif']],
+      ['document', ['To Pdf']],
+      ['/Small', ['To Mp4', 'Deep/To Webm']],
+      ['/video', ['To Avi']],
+    ],
+  ));
+
+test('a grouped item is the recipe itself', () => {
+  const recipe = { name: 'Small/To Mp3', output: 'mp3' };
+  assert.equal(recipeGroups([recipe])[0].items[0].recipe, recipe);
+});

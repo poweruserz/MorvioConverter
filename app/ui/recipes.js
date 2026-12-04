@@ -4,6 +4,7 @@ import { element, iconButton } from './dom.js';
 import { defaultsOf, field, label, stepList } from './editors.js';
 import { INPUT_GROUPS } from './formats.js';
 import { t } from './i18n.js';
+import { kindLabel, recipeGroups } from './studio-pure.js';
 import { changed, data } from './store.js';
 
 const view = document.getElementById('view-recipes');
@@ -23,25 +24,27 @@ const tag = (output) => element('span', { className: 'format-tag', textContent: 
 
 function renderList() {
   const list = view.querySelector('.recipe-list');
-  const items = [];
-  let folder = '';
-  data.presets.forEach((preset, index) => {
-    const own = folderOf(preset.name);
-    if (own && own !== folder) items.push(element('li', { className: 'list-folder', role: 'presentation', textContent: own }));
-    folder = own;
-    const item = element('li', { role: 'option', ariaSelected: String(index === selected), tabIndex: index === selected ? 0 : -1 }, tag(preset.output), element('span', { className: 'recipe-label', textContent: baseOf(preset.name) }));
-    if (own) item.classList.add('in-folder');
-    item.addEventListener('click', () => choose(index));
-    item.addEventListener('keydown', (event) => {
-      const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-      if (step && data.presets[index + step]) {
-        event.preventDefault();
-        choose(index + step);
-        list.querySelector('[aria-selected="true"]')?.focus();
-      }
-    });
-    items.push(item);
-  });
+  const groups = recipeGroups(data.presets);
+  // The arrow keys follow the list as shown, not the file's order.
+  const order = groups.flatMap((group) => group.items.map(({ recipe }) => data.presets.indexOf(recipe)));
+  const items = groups.flatMap((group) => [
+    element('li', { className: 'list-folder', role: 'presentation', textContent: group.kind ? t(kindLabel(group.kind)) : group.folder }),
+    ...group.items.map(({ recipe, text }) => {
+      const index = data.presets.indexOf(recipe);
+      const item = element('li', { className: 'in-folder', role: 'option', ariaSelected: String(index === selected), tabIndex: index === selected ? 0 : -1 }, tag(recipe.output), element('span', { className: 'recipe-label', textContent: text }));
+      item.addEventListener('click', () => choose(index));
+      item.addEventListener('keydown', (event) => {
+        const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+        const next = order[order.indexOf(index) + (step ?? 0)];
+        if (step && next !== undefined) {
+          event.preventDefault();
+          choose(next);
+          list.querySelector('[aria-selected="true"]')?.focus();
+        }
+      });
+      return item;
+    }),
+  ]);
   list.replaceChildren(...items);
 }
 
