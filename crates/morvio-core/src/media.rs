@@ -321,7 +321,7 @@ fn run(ffmpeg: &Path, args: Vec<OsString>, mut on_stdout: impl FnMut(&[u8])) -> 
 
 /// `count` JPEG frames `width` pixels wide, spread evenly over `duration` seconds of `input`.
 /// Each is the first keyframe from its moment on: decoding keyframes only keeps an hour-long 4K
-/// video fast. A few ffmpeg processes run at once.
+/// video fast. One ffmpeg process runs per core, up to 16.
 pub fn filmstrip(
     ffmpeg: &Path,
     input: &Path,
@@ -332,7 +332,7 @@ pub fn filmstrip(
     let moments: Vec<f64> = (0..count)
         .map(|i| duration * (i as f64 + 0.5) / count as f64)
         .collect();
-    let workers = std::thread::available_parallelism().map_or(2, |n| n.get().min(6));
+    let workers = std::thread::available_parallelism().map_or(2, |n| n.get().min(16));
     let chunk = moments.len().div_ceil(workers).max(1);
     std::thread::scope(|scope| {
         let handles: Vec<_> = moments
@@ -364,11 +364,13 @@ pub fn filmstrip(
 pub fn frame(ffmpeg: &Path, input: &Path, at: f64, width: u32) -> Result<Vec<u8>, Error> {
     let at_text = format!("{at:.3}");
     let keyframes = ["-skip_frame", "nokey", "-discard", "nokey"];
+    // One decoding thread: a lone keyframe decodes no faster with more, and each costs memory
+    // (a 4K grab peaks at 80 MB instead of 430), so the filmstrip can run one ffmpeg per core.
     let jpeg = grab(
         ffmpeg,
         input,
         width,
-        &[&keyframes[..], &["-ss", &at_text]].concat(),
+        &[&keyframes[..], &["-threads", "1", "-ss", &at_text]].concat(),
         false,
     )?;
     if !jpeg.is_empty() {

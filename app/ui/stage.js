@@ -174,7 +174,10 @@ function sharpen() {
   sharpen.timer = setTimeout(async () => {
     const at = current.at;
     const picture = await invoke('preview', { path: current.file.path, at }).catch(() => '');
-    if (picture && view === current && current.at === at && current.parts.picture) current.parts.picture.src = picture;
+    if (picture && view === current && current.at === at && current.parts.picture) {
+      current.parts.picture.src = picture;
+      current.sharp = true;
+    }
   }, 150);
 }
 
@@ -290,6 +293,14 @@ function fillWave() {
   }
 }
 
+/** The file's type instead of the spinner, when no picture of it is coming. */
+function noPicture(current) {
+  const wait = current.parts.wait;
+  if (view !== current || !wait || current.parts.picture?.getAttribute('src')) return;
+  wait.className = 'preview-badge';
+  wait.textContent = current.file.ext.toUpperCase();
+}
+
 /** Starts the previews of the file on the stage; answers for a file no longer shown are dropped. */
 async function load(current) {
   const { file } = current;
@@ -300,24 +311,37 @@ async function load(current) {
     if (view === current && facts && !file.facts) {
       file.facts = facts;
       render();
+    } else if (!facts) {
+      noPicture(current);
     }
     return;
   }
   const facts = file.facts;
   const still = !facts.duration || !facts.video_codec;
   if (still && (facts.width || facts.pages)) {
-    invoke('preview', { path, at: null }).then((picture) => {
+    invoke('preview', { path, at: null }).catch(() => '').then((picture) => {
       if (view === current && picture && current.parts.picture) current.parts.picture.src = picture;
-    }, () => {});
+      else noPicture(current);
+    });
   }
   if (facts.video_codec && facts.duration) {
-    invoke('filmstrip', { path }).then((strip) => {
+    // The frame under the playhead first: the filmstrip's ffmpeg runs would hold it up.
+    const at = current.at;
+    invoke('preview', { path, at }).catch(() => '').then((picture) => {
       if (view !== current) return;
-      current.strip = strip;
-      fillStrip();
-      showFrame();
-      sharpen();
-    }, () => {});
+      if (picture && current.at === at) {
+        current.parts.picture.src = picture;
+        current.sharp = true;
+      }
+      invoke('filmstrip', { path }).then((strip) => {
+        if (view !== current) return;
+        current.strip = strip;
+        fillStrip();
+        // Its small frames stand in only when the sharp one did not come.
+        if (!current.sharp) showFrame();
+        if (!strip.length) noPicture(current);
+      }, () => noPicture(current));
+    });
   }
   if (facts.audio_codec) {
     invoke('waveform', { path }).then((peaks) => {
@@ -349,10 +373,14 @@ export function render() {
     view.parts.bigWave = element('canvas', { className: 'wave big-wave' });
     parts.push(element('div', { className: 'preview sound' }, view.parts.bigWave));
   } else {
-    const src = before?.parts.picture?.src || file.thumb || '';
+    // The attribute, not the property: an empty src reads back as the page's own address.
+    const src = before?.parts.picture?.getAttribute('src') || file.thumb || '';
     view.parts.picture = element('img', { alt: '', src, hidden: !src });
     view.parts.picture.addEventListener('load', (event) => (event.target.hidden = false));
-    const preview = element('div', { className: 'preview' }, view.parts.picture, src ? '' : element('span', { className: 'preview-badge', textContent: file.ext.toUpperCase() }));
+    // What load() asks a picture for: a timed video, else anything with a size or pages.
+    const coming = !facts || (facts.video_codec && facts.duration) || facts.width || facts.pages;
+    view.parts.wait = element('span', { className: coming ? 'spinner' : 'preview-badge', ariaHidden: 'true', textContent: coming ? '' : file.ext.toUpperCase() });
+    const preview = element('div', { className: 'preview' }, view.parts.picture, src ? '' : view.parts.wait);
     const made = madePicture(file);
     if (made) preview.append(pictureToggle(made));
     parts.push(preview);

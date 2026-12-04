@@ -25,12 +25,12 @@ const WAVEFORM_PEAKS: usize = 1000;
 type Key = (PathBuf, Option<SystemTime>);
 
 /// The newest `limit` values used, newest last.
-struct Cache<T> {
+struct Cache<K, T> {
     limit: usize,
-    entries: Mutex<VecDeque<(Key, T)>>,
+    entries: Mutex<VecDeque<(K, T)>>,
 }
 
-impl<T: Clone> Cache<T> {
+impl<K: PartialEq, T: Clone> Cache<K, T> {
     fn new(limit: usize) -> Self {
         Self {
             limit,
@@ -39,7 +39,7 @@ impl<T: Clone> Cache<T> {
     }
 
     /// The cached value, or a new one from `make`; failures are not kept, so a retry runs again.
-    fn get_or_make(&self, key: Key, make: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+    fn get_or_make(&self, key: K, make: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
         {
             let mut entries = crate::lock(&self.entries);
             if let Some(index) = entries.iter().position(|(k, _)| *k == key)
@@ -61,14 +61,16 @@ impl<T: Clone> Cache<T> {
 }
 
 pub struct Previews {
-    facts: Cache<Facts>,
+    facts: Cache<Key, Facts>,
     /// About 10 KB each.
-    thumbnails: Cache<String>,
+    thumbnails: Cache<Key, String>,
     /// About 150 KB each.
-    stills: Cache<String>,
+    stills: Cache<Key, String>,
+    /// Video frames on the stage, by time; about 150 KB each. Going back to a file shows its frame at once.
+    frames: Cache<(Key, Option<u64>), String>,
     /// About 200 KB each.
-    filmstrips: Cache<Vec<String>>,
-    waveforms: Cache<Vec<f32>>,
+    filmstrips: Cache<Key, Vec<String>>,
+    waveforms: Cache<Key, Vec<f32>>,
     /// The flag that stops the running estimate when a newer one comes.
     estimating: Mutex<Arc<AtomicBool>>,
 }
@@ -79,6 +81,7 @@ impl Default for Previews {
             facts: Cache::new(1000),
             thumbnails: Cache::new(1000),
             stills: Cache::new(20),
+            frames: Cache::new(20),
             filmstrips: Cache::new(20),
             waveforms: Cache::new(100),
             estimating: Mutex::default(),
@@ -181,14 +184,18 @@ pub async fn thumbnail(app: AppHandle, path: PathBuf) -> Result<String, String> 
     .await
 }
 
-/// The stage's large picture: of the frame at `at` seconds for a video, kept only for stills.
+/// The stage's large picture: of the frame at `at` seconds for a video.
 #[tauri::command]
 pub async fn preview(app: AppHandle, path: PathBuf, at: Option<f64>) -> Result<String, String> {
     blocking(move || {
-        if !is_still(&path) {
-            return picture(&app, &path, at, LARGE);
-        }
         let previews = app.state::<Previews>();
+        if !is_still(&path) {
+            return previews
+                .frames
+                .get_or_make((key(&path), at.map(f64::to_bits)), || {
+                    picture(&app, &path, at, LARGE)
+                });
+        }
         previews
             .stills
             .get_or_make(key(&path), || picture(&app, &path, None, LARGE))
