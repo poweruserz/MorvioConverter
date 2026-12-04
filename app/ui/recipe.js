@@ -36,7 +36,7 @@ function picker(files) {
   const same = files.every((file) => file.recipeName === files[0].recipeName);
   const outputOf = (name) => data.presets.find((preset) => preset.name === name)?.output ?? '';
   const groups = recipeGroups(common.map((name) => ({ name, output: outputOf(name) })));
-  // Full names: a closed picker shows only the option, and "To Mp4" alone could be either.
+  // Full names: a closed picker shows only the option, and "Convert to MP4" alone could be either.
   const options = groups.map((group) =>
     element('optgroup', { label: group.kind ? t(kindLabel(group.kind)) : group.folder }, ...group.items.map(({ recipe }) => element('option', { value: recipe.name, textContent: recipe.name }))),
   );

@@ -2,7 +2,7 @@
 # Setting values mirror the C# app; a missing setting means 0, false or the first enum value.
 
 [[preset]]
-name = "To Mkv"
+name = "Convert to MKV"
 output = "mkv"
 inputs = ["3gp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpeg", "ogv", "webm", "wmv", "gif", "3gpp", "mpg", "rm", "ts"]
 template = "(p)(f)"
@@ -19,7 +19,7 @@ video_rotation = 0.0
 video_scale = 1.0
 
 [[preset]]
-name = "To Mp4"
+name = "Convert to MP4"
 output = "mp4"
 inputs = ["gif", "3gp", "3gpp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpg", "mpeg", "ogv", "rm", "ts", "webm", "wmv"]
 template = "(p)(f)"
@@ -36,7 +36,7 @@ video_rotation = 0.0
 video_scale = 1.0
 
 [[preset]]
-name = "To Mp4 (low quality)"
+name = "Convert to MP4 (low quality)"
 output = "mp4"
 inputs = ["gif", "3gp", "3gpp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpg", "mpeg", "ogv", "rm", "ts", "webm", "wmv"]
 template = "(p)(f)"
@@ -53,7 +53,7 @@ video_rotation = 0.0
 video_scale = 1.0
 
 [[preset]]
-name = "To Webm"
+name = "Convert to WebM"
 output = "webm"
 inputs = ["gif", "3gp", "3gpp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpg", "mpeg", "ogv", "rm", "ts", "webm", "wmv"]
 template = "(p)(f)"
@@ -69,7 +69,7 @@ video_rotation = 0.0
 video_scale = 1.0
 
 [[preset]]
-name = "To Ogv"
+name = "Convert to OGV"
 output = "ogv"
 inputs = ["gif", "3gp", "3gpp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpg", "mpeg", "ogv", "rm", "ts", "webm", "wmv"]
 template = "(p)(f)"
@@ -85,7 +85,7 @@ video_rotation = 0.0
 video_scale = 1.0
 
 [[preset]]
-name = "To Avi"
+name = "Convert to AVI"
 output = "avi"
 inputs = ["gif", "3gp", "3gpp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpg", "mpeg", "ogv", "rm", "ts", "webm", "wmv"]
 template = "(p)(f)"
@@ -101,7 +101,7 @@ video_rotation = 0.0
 video_scale = 1.0
 
 [[preset]]
-name = "To Gif"
+name = "Convert to GIF"
 output = "gif"
 inputs = ["gif", "3gp", "3gpp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpg", "mpeg", "ogv", "rm", "ts", "webm", "wmv", "arw", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
 template = "(p)(f)"
@@ -113,7 +113,7 @@ video_rotation = 0.0
 video_scale = 1.0
 
 [[preset]]
-name = "To Gif (low quality)"
+name = "Convert to GIF (low quality)"
 output = "gif"
 inputs = ["gif", "3gp", "3gpp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpg", "mpeg", "ogv", "rm", "ts", "webm", "wmv", "arw", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
 template = "(p)(f)"
@@ -125,7 +125,7 @@ video_rotation = 0.0
 video_scale = 0.75
 
 [[preset]]
-name = "To Ogg"
+name = "Convert to Ogg"
 output = "ogg"
 inputs = ["3gp", "3gpp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpg", "mpeg", "ogv", "rm", "ts", "webm", "wmv", "aac", "aiff", "ape", "flac", "m4a", "m4b", "mp3", "oga", "ogg", "opus", "wav", "wma"]
 template = "(p)(f)"
@@ -138,7 +138,7 @@ enable_ffmpeg_custom_command = false
 ffmpeg_custom_command = ""
 
 [[preset]]
-name = "To Flac"
+name = "Convert to FLAC"
 output = "flac"
 inputs = ["wav", "ape", "wma", "aiff", "flac"]
 template = "(p)(f)"
@@ -150,7 +150,7 @@ enable_ffmpeg_custom_command = false
 ffmpeg_custom_command = ""
 
 [[preset]]
-name = "To Wav"
+name = "Convert to WAV"
 output = "wav"
 inputs = ["aac", "aiff", "ape", "flac", "m4a", "mp3", "ogg", "wma", "oga", "3gp", "3gpp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpg", "mpeg", "ogv", "rm", "ts", "webm", "wmv", "m4b", "opus", "wav"]
 template = "(p)(f)"
@@ -163,7 +163,7 @@ enable_ffmpeg_custom_command = false
 ffmpeg_custom_command = ""
 
 [[preset]]
-name = "To Mp3"
+name = "Convert to MP3"
 output = "mp3"
 inputs = ["aac", "aiff", "ape", "flac", "m4a", "ogg", "wma", "wav", "oga", "3gp", "3gpp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpg", "mpeg", "ogv", "rm", "ts", "webm", "wmv", "m4b", "mp3", "opus"]
 template = "(p)(f)"
@@ -177,7 +177,7 @@ enable_ffmpeg_custom_command = false
 ffmpeg_custom_command = ""
 
 [[preset]]
-name = "To Aac"
+name = "Convert to AAC"
 output = "aac"
 inputs = ["3gp", "3gpp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpg", "mpeg", "ogv", "rm", "ts", "webm", "wmv", "aac", "aiff", "ape", "flac", "m4a", "m4b", "mp3", "oga", "ogg", "opus", "wav", "wma"]
 template = "(p)(f)"
@@ -190,7 +190,7 @@ enable_ffmpeg_custom_command = false
 ffmpeg_custom_command = ""
 
 [[preset]]
-name = "Extract DVD to Mp4"
+name = "Extract DVD to MP4"
 output = "mp4"
 inputs = ["vob"]
 template = "(p:v)DVD Extraction\\(f)"
@@ -207,7 +207,7 @@ video_rotation = 0.0
 video_scale = 1.0
 
 [[preset]]
-name = "Extract DVD to Mkv"
+name = "Extract DVD to MKV"
 output = "mkv"
 inputs = ["vob"]
 template = "(p:v)DVD Extraction\\(f)"
@@ -224,7 +224,7 @@ video_rotation = 0.0
 video_scale = 1.0
 
 [[preset]]
-name = "Extract DVD to Flac"
+name = "Extract DVD to FLAC"
 output = "flac"
 inputs = ["vob"]
 template = "(p:m)DVD Extraction\\(f)"
@@ -249,7 +249,7 @@ enable_ffmpeg_custom_command = false
 ffmpeg_custom_command = ""
 
 [[preset]]
-name = "Extract DVD to Mp3"
+name = "Extract DVD to MP3"
 output = "mp3"
 inputs = ["vob"]
 template = "(p:m)DVD Extraction\\(f)"
@@ -263,7 +263,7 @@ enable_ffmpeg_custom_command = false
 ffmpeg_custom_command = ""
 
 [[preset]]
-name = "To Png"
+name = "Convert to PNG"
 output = "png"
 inputs = ["arw", "avif", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
 template = "(p)(f)"
@@ -276,7 +276,7 @@ image_rotation = 0.0
 image_scale = 1.0
 
 [[preset]]
-name = "To Png (paged)"
+name = "Convert to PNG (paged)"
 output = "png"
 inputs = ["doc", "docx", "odp", "ods", "odt", "pdf", "ppt", "pptx", "xls", "xlsx"]
 template = "(p)(f) (n:i) of (n:c)"
@@ -289,7 +289,7 @@ image_rotation = 0.0
 image_scale = 1.0
 
 [[preset]]
-name = "To Webp"
+name = "Convert to WebP"
 output = "webp"
 inputs = ["arw", "avif", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
 template = "(p)(f)"
@@ -303,7 +303,7 @@ image_rotation = 0.0
 image_scale = 1.0
 
 [[preset]]
-name = "To Avif"
+name = "Convert to AVIF"
 output = "avif"
 inputs = ["arw", "avif", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
 template = "(p)(f)"
@@ -317,7 +317,7 @@ image_rotation = 0.0
 image_scale = 1.0
 
 [[preset]]
-name = "To Jpg"
+name = "Convert to JPG"
 output = "jpg"
 inputs = ["arw", "avif", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
 template = "(p)(f)"
@@ -331,7 +331,7 @@ image_rotation = 0.0
 image_scale = 1.0
 
 [[preset]]
-name = "To Ico"
+name = "Convert to ICO"
 output = "ico"
 inputs = ["arw", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
 template = "(p)(f)"
@@ -340,7 +340,7 @@ post_action = "none"
 [preset.settings]
 
 [[preset]]
-name = "To Pdf"
+name = "Convert to PDF"
 output = "pdf"
 inputs = ["doc", "docx", "odp", "ods", "odt", "ppt", "pptx", "xls", "xlsx", "arw", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
 template = "(p)(f)"
@@ -349,7 +349,7 @@ post_action = "none"
 [preset.settings]
 
 [[preset]]
-name = "Scale 75%/To Mkv"
+name = "Scale 75%/Convert to MKV"
 output = "mkv"
 inputs = ["gif", "3gp", "3gpp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpg", "mpeg", "ogv", "rm", "ts", "webm", "wmv"]
 template = "(p)(f)"
@@ -366,7 +366,7 @@ video_rotation = 0.0
 video_scale = 0.75
 
 [[preset]]
-name = "Scale 75%/To Mp4"
+name = "Scale 75%/Convert to MP4"
 output = "mp4"
 inputs = ["gif", "3gp", "3gpp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpg", "mpeg", "ogv", "rm", "ts", "webm", "wmv"]
 template = "(p)(f)"
@@ -383,7 +383,7 @@ video_rotation = 0.0
 video_scale = 0.75
 
 [[preset]]
-name = "Scale 75%/To Webm"
+name = "Scale 75%/Convert to WebM"
 output = "webm"
 inputs = ["gif", "3gp", "3gpp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpg", "mpeg", "ogv", "rm", "ts", "webm", "wmv"]
 template = "(p)(f)"
@@ -399,7 +399,7 @@ video_rotation = 0.0
 video_scale = 0.75
 
 [[preset]]
-name = "Scale 75%/To Ogv"
+name = "Scale 75%/Convert to OGV"
 output = "ogv"
 inputs = ["gif", "3gp", "3gpp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpg", "mpeg", "ogv", "rm", "ts", "webm", "wmv"]
 template = "(p)(f)"
@@ -415,7 +415,7 @@ video_rotation = 0.0
 video_scale = 0.75
 
 [[preset]]
-name = "Scale 75%/To Avi"
+name = "Scale 75%/Convert to AVI"
 output = "avi"
 inputs = ["gif", "3gp", "3gpp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpg", "mpeg", "ogv", "rm", "ts", "webm", "wmv"]
 template = "(p)(f)"
@@ -431,7 +431,7 @@ video_rotation = 0.0
 video_scale = 0.75
 
 [[preset]]
-name = "Scale 75%/To Png"
+name = "Scale 75%/Convert to PNG"
 output = "png"
 inputs = ["arw", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
 template = "(p)(f)-small"
@@ -444,7 +444,7 @@ image_rotation = 0.0
 image_scale = 0.75
 
 [[preset]]
-name = "Scale 75%/To Webp"
+name = "Scale 75%/Convert to WebP"
 output = "webp"
 inputs = ["arw", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
 template = "(p)(f)"
@@ -458,7 +458,7 @@ image_rotation = 0.0
 image_scale = 0.75
 
 [[preset]]
-name = "Scale 75%/To Jpg"
+name = "Scale 75%/Convert to JPG"
 output = "jpg"
 inputs = ["arw", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
 template = "(p)(f)"
@@ -472,7 +472,7 @@ image_rotation = 0.0
 image_scale = 0.75
 
 [[preset]]
-name = "Scale 25%/To Mkv"
+name = "Scale 25%/Convert to MKV"
 output = "mkv"
 inputs = ["3gp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpeg", "ogv", "webm", "wmv", "gif", "3gpp", "mpg", "rm", "ts"]
 template = "(p)(f)"
@@ -489,7 +489,7 @@ video_rotation = 0.0
 video_scale = 0.25
 
 [[preset]]
-name = "Scale 25%/To Mp4"
+name = "Scale 25%/Convert to MP4"
 output = "mp4"
 inputs = ["gif", "3gp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpeg", "ogv", "webm", "wmv", "3gpp", "mpg", "rm", "ts"]
 template = "(p)(f)"
@@ -506,7 +506,7 @@ video_rotation = 0.0
 video_scale = 0.25
 
 [[preset]]
-name = "Scale 25%/To Webm"
+name = "Scale 25%/Convert to WebM"
 output = "webm"
 inputs = ["avi", "bik", "flv", "mkv", "mov", "mp4", "3gp", "webm", "wmv", "m4v", "mpeg", "ogv", "gif", "3gpp", "mpg", "rm", "ts"]
 template = "(p)(f)"
@@ -522,7 +522,7 @@ video_rotation = 0.0
 video_scale = 0.25
 
 [[preset]]
-name = "Scale 25%/To Ogv"
+name = "Scale 25%/Convert to OGV"
 output = "ogv"
 inputs = ["3gp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpeg", "ogv", "webm", "wmv", "gif", "3gpp", "mpg", "rm", "ts"]
 template = "(p)(f)"
@@ -538,7 +538,7 @@ video_rotation = 0.0
 video_scale = 0.25
 
 [[preset]]
-name = "Scale 25%/To Avi"
+name = "Scale 25%/Convert to AVI"
 output = "avi"
 inputs = ["3gp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpeg", "ogv", "webm", "wmv", "gif", "3gpp", "mpg", "rm", "ts"]
 template = "(p)(f)"
@@ -554,7 +554,7 @@ video_rotation = 0.0
 video_scale = 0.25
 
 [[preset]]
-name = "Scale 25%/To Png"
+name = "Scale 25%/Convert to PNG"
 output = "png"
 inputs = ["arw", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
 template = "(p)(f)-small"
@@ -567,7 +567,7 @@ image_rotation = 0.0
 image_scale = 0.25
 
 [[preset]]
-name = "Scale 25%/To Webp"
+name = "Scale 25%/Convert to WebP"
 output = "webp"
 inputs = ["arw", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
 template = "(p)(f)"
@@ -581,7 +581,7 @@ image_rotation = 0.0
 image_scale = 0.25
 
 [[preset]]
-name = "Scale 25%/To Jpg"
+name = "Scale 25%/Convert to JPG"
 output = "jpg"
 inputs = ["arw", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
 template = "(p)(f)"
@@ -595,7 +595,7 @@ image_rotation = 0.0
 image_scale = 0.25
 
 [[preset]]
-name = "Scale 720p/To Mkv"
+name = "Scale 720p/Convert to MKV"
 output = "mkv"
 inputs = ["3gp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpeg", "ogv", "webm", "wmv", "gif", "3gpp", "mpg", "rm", "ts"]
 template = "(p)(f) (720p)"
@@ -612,7 +612,7 @@ video_rotation = 0.0
 video_scale = 0.25
 
 [[preset]]
-name = "Scale 720p/To Mp4"
+name = "Scale 720p/Convert to MP4"
 output = "mp4"
 inputs = ["3gp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpeg", "ogv", "webm", "wmv", "gif", "3gpp", "mpg", "rm", "ts"]
 template = "(p)(f) (720p)"
@@ -629,7 +629,7 @@ video_rotation = 0.0
 video_scale = 1.0
 
 [[preset]]
-name = "Scale 720p/To Webm"
+name = "Scale 720p/Convert to WebM"
 output = "webm"
 inputs = ["3gp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpeg", "ogv", "webm", "wmv", "gif", "3gpp", "mpg", "rm", "ts"]
 template = "(p)(f) (720p)"
@@ -645,7 +645,7 @@ video_rotation = 0.0
 video_scale = 1.0
 
 [[preset]]
-name = "Scale 720p/To Ogv"
+name = "Scale 720p/Convert to OGV"
 output = "ogv"
 inputs = ["3gp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpeg", "ogv", "webm", "wmv", "gif", "3gpp", "mpg", "rm", "ts"]
 template = "(p)(f) (720p)"
@@ -661,7 +661,7 @@ video_rotation = 0.0
 video_scale = 1.0
 
 [[preset]]
-name = "Scale 720p/To Avi"
+name = "Scale 720p/Convert to AVI"
 output = "avi"
 inputs = ["3gp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpeg", "ogv", "webm", "wmv", "gif", "3gpp", "mpg", "rm", "ts"]
 template = "(p)(f) (720p)"
@@ -677,7 +677,7 @@ video_rotation = 0.0
 video_scale = 1.0
 
 [[preset]]
-name = "Scale 1080p/To Mkv"
+name = "Scale 1080p/Convert to MKV"
 output = "mkv"
 inputs = ["3gp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpeg", "webm", "wmv", "gif", "3gpp", "mpg", "ogv", "rm", "ts"]
 template = "(p)(f) (1080p)"
@@ -694,7 +694,7 @@ video_rotation = 0.0
 video_scale = 0.25
 
 [[preset]]
-name = "Scale 1080p/To Mp4"
+name = "Scale 1080p/Convert to MP4"
 output = "mp4"
 inputs = ["3gp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpeg", "ogv", "webm", "wmv", "gif", "3gpp", "mpg", "rm", "ts"]
 template = "(p)(f) (1080p)"
@@ -711,7 +711,7 @@ video_rotation = 0.0
 video_scale = 1.0
 
 [[preset]]
-name = "Scale 1080p/To Webm"
+name = "Scale 1080p/Convert to WebM"
 output = "webm"
 inputs = ["3gp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpeg", "ogv", "webm", "wmv", "gif", "3gpp", "mpg", "rm", "ts"]
 template = "(p)(f) (1080p)"
@@ -727,7 +727,7 @@ video_rotation = 0.0
 video_scale = 1.0
 
 [[preset]]
-name = "Scale 1080p/To Ogv"
+name = "Scale 1080p/Convert to OGV"
 output = "ogv"
 inputs = ["3gp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpeg", "ogv", "webm", "wmv", "gif", "3gpp", "mpg", "rm", "ts"]
 template = "(p)(f) (1080p)"
@@ -743,7 +743,7 @@ video_rotation = 0.0
 video_scale = 1.0
 
 [[preset]]
-name = "Scale 1080p/To Avi"
+name = "Scale 1080p/Convert to AVI"
 output = "avi"
 inputs = ["3gp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpeg", "ogv", "webm", "wmv", "gif", "3gpp", "mpg", "rm", "ts"]
 template = "(p)(f) (1080p)"
@@ -759,7 +759,7 @@ video_rotation = 0.0
 video_scale = 1.0
 
 [[preset]]
-name = "Rotate left/To Mkv"
+name = "Rotate left/Convert to MKV"
 output = "mkv"
 inputs = ["3gp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpeg", "ogv", "webm", "wmv", "gif", "3gpp", "mpg", "rm", "ts"]
 template = "(p)(f)"
@@ -776,7 +776,7 @@ video_rotation = 90.0
 video_scale = 1.0
 
 [[preset]]
-name = "Rotate left/To Mp4"
+name = "Rotate left/Convert to MP4"
 output = "mp4"
 inputs = ["gif", "3gp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpeg", "ogv", "webm", "wmv", "3gpp", "mpg", "rm", "ts"]
 template = "(p)(f)"
@@ -793,7 +793,7 @@ video_rotation = 90.0
 video_scale = 1.0
 
 [[preset]]
-name = "Rotate left/To Mp4 (low quality)"
+name = "Rotate left/Convert to MP4 (low quality)"
 output = "mp4"
 inputs = ["3gp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpeg", "ogv", "webm", "wmv", "gif", "3gpp", "mpg", "rm", "ts"]
 template = "(p)(f)"
@@ -810,7 +810,7 @@ video_rotation = 90.0
 video_scale = 1.0
 
 [[preset]]
-name = "Rotate left/To Webm"
+name = "Rotate left/Convert to WebM"
 output = "webm"
 inputs = ["avi", "bik", "flv", "mkv", "mov", "mp4", "3gp", "webm", "wmv", "m4v", "mpeg", "ogv", "gif", "3gpp", "mpg", "rm", "ts"]
 template = "(p)(f)"
@@ -826,7 +826,7 @@ video_rotation = 90.0
 video_scale = 1.0
 
 [[preset]]
-name = "Rotate left/To Ogv"
+name = "Rotate left/Convert to OGV"
 output = "ogv"
 inputs = ["3gp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpeg", "ogv", "webm", "wmv", "gif", "3gpp", "mpg", "rm", "ts"]
 template = "(p)(f)"
@@ -842,7 +842,7 @@ video_rotation = 90.0
 video_scale = 1.0
 
 [[preset]]
-name = "Rotate left/To Avi"
+name = "Rotate left/Convert to AVI"
 output = "avi"
 inputs = ["gif", "3gp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpeg", "ogv", "webm", "wmv", "3gpp", "mpg", "rm", "ts"]
 template = "(p)(f)"
@@ -858,7 +858,7 @@ video_rotation = 90.0
 video_scale = 1.0
 
 [[preset]]
-name = "Rotate left/To Png"
+name = "Rotate left/Convert to PNG"
 output = "png"
 inputs = ["arw", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
 template = "(p)(f)"
@@ -871,7 +871,7 @@ image_rotation = 90.0
 image_scale = 1.0
 
 [[preset]]
-name = "Rotate left/To Webp"
+name = "Rotate left/Convert to WebP"
 output = "webp"
 inputs = ["arw", "bmp", "cr2", "exr", "ico", "jpg", "jpeg", "raf", "png", "psd", "svg", "tga", "tif", "tiff", "webp", "dng", "nef", "dds", "heic", "jfif"]
 template = "(p)(f)"
@@ -885,7 +885,7 @@ image_rotation = 90.0
 image_scale = 1.0
 
 [[preset]]
-name = "Rotate left/To Jpg"
+name = "Rotate left/Convert to JPG"
 output = "jpg"
 inputs = ["arw", "bmp", "cr2", "exr", "ico", "jpg", "jpeg", "raf", "png", "psd", "svg", "tga", "tif", "tiff", "webp", "dng", "nef", "jfif", "heic", "dds"]
 template = "(p)(f)"
@@ -899,7 +899,7 @@ image_rotation = 90.0
 image_scale = 1.0
 
 [[preset]]
-name = "Rotate right/To Mkv"
+name = "Rotate right/Convert to MKV"
 output = "mkv"
 inputs = ["3gp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpeg", "ogv", "webm", "wmv", "gif", "3gpp", "mpg", "rm", "ts"]
 template = "(p)(f)"
@@ -916,7 +916,7 @@ video_rotation = 270.0
 video_scale = 1.0
 
 [[preset]]
-name = "Rotate right/To Mp4"
+name = "Rotate right/Convert to MP4"
 output = "mp4"
 inputs = ["avi", "bik", "flv", "mkv", "mov", "mp4", "3gp", "webm", "wmv", "m4v", "mpeg", "ogv", "gif", "3gpp", "mpg", "rm", "ts"]
 template = "(p)(f)"
@@ -933,7 +933,7 @@ video_rotation = 270.0
 video_scale = 1.0
 
 [[preset]]
-name = "Rotate right/To Mp4 (low quality)"
+name = "Rotate right/Convert to MP4 (low quality)"
 output = "mp4"
 inputs = ["3gp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpeg", "ogv", "webm", "wmv", "gif", "3gpp", "mpg", "rm", "ts"]
 template = "(p)(f)"
@@ -950,7 +950,7 @@ video_rotation = 270.0
 video_scale = 1.0
 
 [[preset]]
-name = "Rotate right/To Webm"
+name = "Rotate right/Convert to WebM"
 output = "webm"
 inputs = ["avi", "bik", "flv", "mkv", "mov", "mp4", "3gp", "webm", "wmv", "m4v", "mpeg", "ogv", "gif", "3gpp", "mpg", "rm", "ts"]
 template = "(p)(f)"
@@ -966,7 +966,7 @@ video_rotation = 270.0
 video_scale = 1.0
 
 [[preset]]
-name = "Rotate right/To Ogv"
+name = "Rotate right/Convert to OGV"
 output = "ogv"
 inputs = ["3gp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpeg", "ogv", "webm", "wmv", "gif", "3gpp", "mpg", "rm", "ts"]
 template = "(p)(f)"
@@ -982,7 +982,7 @@ video_rotation = 270.0
 video_scale = 1.0
 
 [[preset]]
-name = "Rotate right/To Avi"
+name = "Rotate right/Convert to AVI"
 output = "avi"
 inputs = ["gif", "3gp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpeg", "ogv", "webm", "wmv", "3gpp", "mpg", "rm", "ts"]
 template = "(p)(f)"
@@ -998,7 +998,7 @@ video_rotation = 270.0
 video_scale = 1.0
 
 [[preset]]
-name = "Rotate right/To Png"
+name = "Rotate right/Convert to PNG"
 output = "png"
 inputs = ["arw", "bmp", "cr2", "exr", "jpg", "jpeg", "raf", "png", "psd", "svg", "tga", "tif", "tiff", "webp", "dng", "nef", "dds", "heic", "ico", "jfif"]
 template = "(p)(f)"
@@ -1011,7 +1011,7 @@ image_rotation = 270.0
 image_scale = 1.0
 
 [[preset]]
-name = "Rotate right/To Webp"
+name = "Rotate right/Convert to WebP"
 output = "webp"
 inputs = ["arw", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
 template = "(p)(f)"
@@ -1025,7 +1025,7 @@ image_rotation = 270.0
 image_scale = 1.0
 
 [[preset]]
-name = "Rotate right/To Jpg"
+name = "Rotate right/Convert to JPG"
 output = "jpg"
 inputs = ["arw", "bmp", "cr2", "dds", "dng", "exr", "heic", "ico", "jfif", "jpg", "jpeg", "nef", "png", "psd", "raf", "svg", "tga", "tif", "tiff", "webp"]
 template = "(p)(f)"
@@ -1039,7 +1039,7 @@ image_rotation = 270.0
 image_scale = 1.0
 
 [[preset]]
-name = "Tempo - Pitch/To Mp3 (25% slower)"
+name = "Tempo - Pitch/Convert to MP3 (25% slower)"
 output = "mp3"
 inputs = ["3gp", "3gpp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpg", "mpeg", "ogv", "rm", "ts", "webm", "wmv", "aac", "aiff", "ape", "flac", "m4a", "m4b", "mp3", "oga", "ogg", "opus", "wav", "wma"]
 template = "(p)(f) (slow)"
@@ -1053,7 +1053,7 @@ enable_ffmpeg_custom_command = true
 ffmpeg_custom_command = "-b:a 192k -filter:a \"atempo=0.75\""
 
 [[preset]]
-name = "Tempo - Pitch/To Mp3 (25% faster)"
+name = "Tempo - Pitch/Convert to MP3 (25% faster)"
 output = "mp3"
 inputs = ["3gp", "3gpp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpg", "mpeg", "ogv", "rm", "ts", "webm", "wmv", "aac", "aiff", "ape", "flac", "m4a", "m4b", "mp3", "oga", "ogg", "opus", "wav", "wma"]
 template = "(p)(f) (fast)"
@@ -1067,7 +1067,7 @@ enable_ffmpeg_custom_command = true
 ffmpeg_custom_command = "-b:a 192k -filter:a \"atempo=1.25\""
 
 [[preset]]
-name = "Tempo - Pitch/To Mp3 (pitched -1st)"
+name = "Tempo - Pitch/Convert to MP3 (pitched -1st)"
 output = "mp3"
 inputs = ["3gp", "3gpp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpg", "mpeg", "ogv", "rm", "ts", "webm", "wmv", "aac", "aiff", "ape", "flac", "m4a", "m4b", "mp3", "oga", "ogg", "opus", "wav", "wma"]
 template = "(p)(f) (-1st)"
@@ -1081,7 +1081,7 @@ enable_ffmpeg_custom_command = true
 ffmpeg_custom_command = "-filter:a \"rubberband=pitch=0.9438743126816935\""
 
 [[preset]]
-name = "Tempo - Pitch/To Mp3 (pitched +1st)"
+name = "Tempo - Pitch/Convert to MP3 (pitched +1st)"
 output = "mp3"
 inputs = ["3gp", "3gpp", "avi", "bik", "flv", "m4v", "mkv", "mov", "mp4", "mpg", "mpeg", "ogv", "rm", "ts", "webm", "wmv", "aac", "aiff", "ape", "flac", "m4a", "m4b", "mp3", "oga", "ogg", "opus", "wav", "wma"]
 template = "(p)(f) (+1st)"

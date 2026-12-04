@@ -88,7 +88,7 @@ mod tests {
     fn the_defaults_are_the_shipped_presets() {
         let names: Vec<String> = defaults().into_iter().map(|r| r.name).collect();
         assert_eq!(names.len(), 73);
-        assert_eq!(names[0], "To Mkv");
+        assert_eq!(names[0], "Convert to MKV");
     }
 
     #[test]

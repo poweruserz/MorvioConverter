@@ -304,8 +304,21 @@ mod tests {
 
     #[test]
     fn csharp_default_settings_import_as_the_shipped_defaults() {
+        // Morvio renames its defaults ("To Mp3" is "Convert to MP3"); the rest comes from the C# file as is.
+        let unnamed = |presets: Vec<Preset>| -> Vec<Preset> {
+            presets
+                .into_iter()
+                .map(|p| Preset {
+                    name: String::new(),
+                    ..p
+                })
+                .collect()
+        };
         let xml = include_str!("../../../Application/MorvioConverter/Settings.default.xml");
-        assert_eq!(presets(xml, true).unwrap(), preset::defaults().unwrap());
+        assert_eq!(
+            unnamed(presets(xml, true).unwrap()),
+            unnamed(preset::defaults().unwrap())
+        );
     }
 
     #[test]
