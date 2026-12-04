@@ -8,6 +8,7 @@
 
 mod history;
 mod previews;
+mod shell_menu;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -581,6 +582,8 @@ fn main() -> tauri::Result<()> {
             open_output,
             reveal,
             save_settings,
+            shell_menu::shell_menu,
+            shell_menu::set_shell_menu,
             previews::facts,
             previews::thumbnail,
             previews::preview,

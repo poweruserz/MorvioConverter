@@ -1,10 +1,14 @@
-// The Settings view: language, how many files convert at once, the GPU, and exiting when done.
+// The Settings view: language, how many files convert at once, the GPU, exiting when done, and
+// Explorer's right-click menu.
 
 import { element } from './dom.js';
 import { languages, t } from './i18n.js';
 import { changed, data } from './store.js';
 
+const { invoke } = window.__TAURI__.core;
 const view = document.getElementById('view-settings');
+// Whether the right-click menu is on; null where the app has none (not Windows, no DLL).
+let shellMenu = await invoke('shell_menu');
 const codes = await languages();
 const languageName = (code) => new Intl.DisplayNames([code], { type: 'language' }).of(code);
 
@@ -59,6 +63,21 @@ export function render() {
   });
   delay.addEventListener('input', () => update('exit_delay_seconds', Math.min(10, Math.max(0, Number(delay.value) || 0))));
 
+  // Applied at once, not with the save bar: it changes Explorer, not the settings file.
+  const menuBox = element('input', { type: 'checkbox', checked: Boolean(shellMenu), className: 'switch' });
+  const menuRow = row('ShellMenu', menuBox, 'ShellMenuNote');
+  menuBox.addEventListener('change', async () => {
+    menuBox.disabled = true;
+    try {
+      await invoke('set_shell_menu', { on: menuBox.checked });
+      shellMenu = menuBox.checked;
+    } catch (message) {
+      menuBox.checked = shellMenu;
+      menuRow.querySelector('.note').textContent = String(message);
+    }
+    menuBox.disabled = false;
+  });
+
   view.replaceChildren(
     element('header', { className: 'view-header' }, element('h1', { textContent: t('NavSettings') })),
     element(
@@ -69,6 +88,7 @@ export function render() {
       row('HardwareAccelerationMode', hardware, 'AppliesOnRestart'),
       row('AutomaticallyExitWhenAllConversionsFinished', exitBox),
       row('ExitWaitingDuration', delay),
+      ...(shellMenu === null ? [] : [menuRow]),
     ),
   );
 }

@@ -95,7 +95,9 @@
     "HistoryYesterday": "Yesterday",
     "HistoryMissing": "Moved or deleted",
     "HistoryForget": "Remove from history",
-    "HistoryEmpty": "Nothing converted yet. Files you convert show up here."
+    "HistoryEmpty": "Nothing converted yet. Files you convert show up here.",
+    "ShellMenu": "Show in the right-click menu",
+    "ShellMenuNote": "Adds Morvio Converter to Explorer's menu for files, at once."
   },
   "ar-EG": {
     "NavConvert": "تحويل",
@@ -195,7 +197,9 @@
     "TrimEnd": "النهاية",
     "TrimHandle": "اسحب للقص. يضبط المفتاحان I وO البداية والنهاية عند مؤشر التشغيل.",
     "TrimStart": "البداية",
-    "TrimTitle": "قص"
+    "TrimTitle": "قص",
+    "ShellMenu": "إظهار في قائمة النقر بزر الماوس الأيمن",
+    "ShellMenuNote": "يضيف Morvio Converter إلى قائمة الملفات في المستكشف فورًا."
   },
   "cs-CZ": {
     "NavConvert": "Převést",
@@ -295,7 +299,9 @@
     "TrimEnd": "Konec",
     "TrimHandle": "Tažením oříznete. Klávesy I a O nastaví začátek a konec na pozici přehrávání.",
     "TrimStart": "Začátek",
-    "TrimTitle": "Oříznutí"
+    "TrimTitle": "Oříznutí",
+    "ShellMenu": "Zobrazit v místní nabídce",
+    "ShellMenuNote": "Ihned přidá Morvio Converter do nabídky souborů v Průzkumníkovi."
   },
   "de-DE": {
     "NavConvert": "Konvertieren",
@@ -395,7 +401,9 @@
     "TrimEnd": "Ende",
     "TrimHandle": "Zum Kürzen ziehen. I und O setzen Anfang und Ende an die Abspielposition.",
     "TrimStart": "Anfang",
-    "TrimTitle": "Kürzen"
+    "TrimTitle": "Kürzen",
+    "ShellMenu": "Im Kontextmenü anzeigen",
+    "ShellMenuNote": "Fügt Morvio Converter sofort dem Datei-Menü im Explorer hinzu."
   },
   "el-GR": {
     "NavConvert": "Μετατροπή",
@@ -495,7 +503,9 @@
     "TrimEnd": "Τέλος",
     "TrimHandle": "Σύρετε για περικοπή. Τα πλήκτρα I και O ορίζουν την αρχή και το τέλος στη θέση αναπαραγωγής.",
     "TrimStart": "Αρχή",
-    "TrimTitle": "Περικοπή"
+    "TrimTitle": "Περικοπή",
+    "ShellMenu": "Εμφάνιση στο μενού δεξιού κλικ",
+    "ShellMenuNote": "Προσθέτει αμέσως το Morvio Converter στο μενού αρχείων της Εξερεύνησης."
   },
   "es-ES": {
     "NavConvert": "Convertir",
@@ -595,7 +605,9 @@
     "TrimEnd": "Fin",
     "TrimHandle": "Arrastra para recortar. I y O fijan el inicio y el final en el cabezal de reproducción.",
     "TrimStart": "Inicio",
-    "TrimTitle": "Recortar"
+    "TrimTitle": "Recortar",
+    "ShellMenu": "Mostrar en el menú contextual",
+    "ShellMenuNote": "Añade Morvio Converter al menú de archivos del Explorador al instante."
   },
   "fa-IR": {
     "NavConvert": "تبدیل",
@@ -695,7 +707,9 @@
     "TrimEnd": "پایان",
     "TrimHandle": "برای برش بکشید. کلیدهای I و O آغاز و پایان را روی نشانگر پخش می‌گذارند.",
     "TrimStart": "آغاز",
-    "TrimTitle": "برش"
+    "TrimTitle": "برش",
+    "ShellMenu": "نمایش در منوی کلیک راست",
+    "ShellMenuNote": "Morvio Converter را بی‌درنگ به منوی فایل‌ها در File Explorer می‌افزاید."
   },
   "fr-FR": {
     "NavConvert": "Convertir",
@@ -795,7 +809,9 @@
     "TrimEnd": "Fin",
     "TrimHandle": "Faites glisser pour couper. I et O placent le début et la fin à la tête de lecture.",
     "TrimStart": "Début",
-    "TrimTitle": "Couper"
+    "TrimTitle": "Couper",
+    "ShellMenu": "Afficher dans le menu contextuel",
+    "ShellMenuNote": "Ajoute aussitôt Morvio Converter au menu des fichiers de l'Explorateur."
   },
   "he-IL": {
     "NavConvert": "המרה",
@@ -895,7 +911,9 @@
     "TrimEnd": "סוף",
     "TrimHandle": "גררו כדי לחתוך. המקשים I ו-O קובעים את ההתחלה והסוף במיקום ההפעלה.",
     "TrimStart": "התחלה",
-    "TrimTitle": "חיתוך"
+    "TrimTitle": "חיתוך",
+    "ShellMenu": "הצגה בתפריט הלחצן הימני",
+    "ShellMenuNote": "מוסיף מיד את Morvio Converter לתפריט הקבצים בסייר."
   },
   "hi-IN": {
     "NavConvert": "कनवर्ट करें",
@@ -995,7 +1013,9 @@
     "TrimEnd": "अंत",
     "TrimHandle": "ट्रिम करने के लिए खींचें। I और O प्लेहेड पर शुरुआत और अंत सेट करते हैं।",
     "TrimStart": "शुरुआत",
-    "TrimTitle": "ट्रिम"
+    "TrimTitle": "ट्रिम",
+    "ShellMenu": "राइट-क्लिक मेनू में दिखाएँ",
+    "ShellMenuNote": "Morvio Converter को तुरंत एक्सप्लोरर के फ़ाइल मेनू में जोड़ता है।"
   },
   "hu-HU": {
     "NavConvert": "Átalakítás",
@@ -1095,7 +1115,9 @@
     "TrimEnd": "Vége",
     "TrimHandle": "Húzza a vágáshoz. Az I és az O a kezdetet és a véget a lejátszófejhez állítja.",
     "TrimStart": "Kezdet",
-    "TrimTitle": "Vágás"
+    "TrimTitle": "Vágás",
+    "ShellMenu": "Megjelenítés a helyi menüben",
+    "ShellMenuNote": "Azonnal hozzáadja a Morvio Convertert az Intéző fájlmenüjéhez."
   },
   "id-ID": {
     "NavConvert": "Konversi",
@@ -1195,7 +1217,9 @@
     "TrimEnd": "Akhir",
     "TrimHandle": "Seret untuk memangkas. I dan O mengatur awal dan akhir di posisi putar.",
     "TrimStart": "Awal",
-    "TrimTitle": "Pangkas"
+    "TrimTitle": "Pangkas",
+    "ShellMenu": "Tampilkan di menu klik kanan",
+    "ShellMenuNote": "Langsung menambahkan Morvio Converter ke menu file di Explorer."
   },
   "it-IT": {
     "NavConvert": "Converti",
@@ -1295,7 +1319,9 @@
     "TrimEnd": "Fine",
     "TrimHandle": "Trascina per tagliare. I e O impostano inizio e fine sulla testina di riproduzione.",
     "TrimStart": "Inizio",
-    "TrimTitle": "Taglia"
+    "TrimTitle": "Taglia",
+    "ShellMenu": "Mostra nel menu contestuale",
+    "ShellMenuNote": "Aggiunge subito Morvio Converter al menu dei file di Esplora file."
   },
   "ja-JP": {
     "NavConvert": "変換",
@@ -1395,7 +1421,9 @@
     "TrimEnd": "終了",
     "TrimHandle": "ドラッグしてトリミングします。I と O で再生位置を開始点と終了点に設定します。",
     "TrimStart": "開始",
-    "TrimTitle": "トリミング"
+    "TrimTitle": "トリミング",
+    "ShellMenu": "右クリック メニューに表示",
+    "ShellMenuNote": "エクスプローラーのファイル メニューに Morvio Converter をすぐに追加します。"
   },
   "ko-KR": {
     "NavConvert": "변환",
@@ -1495,7 +1523,9 @@
     "TrimEnd": "끝",
     "TrimHandle": "드래그하여 자릅니다. I와 O로 재생 위치에 시작과 끝을 지정합니다.",
     "TrimStart": "시작",
-    "TrimTitle": "자르기"
+    "TrimTitle": "자르기",
+    "ShellMenu": "오른쪽 클릭 메뉴에 표시",
+    "ShellMenuNote": "파일 탐색기의 파일 메뉴에 Morvio Converter를 바로 추가합니다."
   },
   "pl-PL": {
     "NavConvert": "Konwertuj",
@@ -1593,7 +1623,9 @@
     "TrimEnd": "Koniec",
     "TrimHandle": "Przeciągnij, aby przyciąć. Klawisze I i O ustawiają początek i koniec w miejscu odtwarzania.",
     "TrimStart": "Początek",
-    "TrimTitle": "Przycinanie"
+    "TrimTitle": "Przycinanie",
+    "ShellMenu": "Pokaż w menu kontekstowym",
+    "ShellMenuNote": "Od razu dodaje Morvio Converter do menu plików w Eksploratorze."
   },
   "pt-BR": {
     "NavConvert": "Converter",
@@ -1693,7 +1725,9 @@
     "TrimEnd": "Fim",
     "TrimHandle": "Arraste para cortar. I e O definem o início e o fim na posição de reprodução.",
     "TrimStart": "Início",
-    "TrimTitle": "Cortar"
+    "TrimTitle": "Cortar",
+    "ShellMenu": "Mostrar no menu de contexto",
+    "ShellMenuNote": "Adiciona o Morvio Converter ao menu de arquivos do Explorer na hora."
   },
   "pt-PT": {
     "NavConvert": "Converter",
@@ -1793,7 +1827,9 @@
     "TrimEnd": "Fim",
     "TrimHandle": "Arraste para cortar. I e O definem o início e o fim na posição de reprodução.",
     "TrimStart": "Início",
-    "TrimTitle": "Cortar"
+    "TrimTitle": "Cortar",
+    "ShellMenu": "Mostrar no menu de contexto",
+    "ShellMenuNote": "Adiciona de imediato o Morvio Converter ao menu de ficheiros do Explorador."
   },
   "ru-RU": {
     "NavConvert": "Конвертировать",
@@ -1893,7 +1929,9 @@
     "TrimEnd": "Конец",
     "TrimHandle": "Перетащите, чтобы обрезать. Клавиши I и O ставят начало и конец на позицию воспроизведения.",
     "TrimStart": "Начало",
-    "TrimTitle": "Обрезка"
+    "TrimTitle": "Обрезка",
+    "ShellMenu": "Показывать в контекстном меню",
+    "ShellMenuNote": "Сразу добавляет Morvio Converter в меню файлов Проводника."
   },
   "sr-Cyrl": {
     "NavConvert": "Конвертуј",
@@ -1993,7 +2031,9 @@
     "TrimEnd": "Крај",
     "TrimHandle": "Превуците да исечете. Тастери I и O постављају почетак и крај на позицију репродукције.",
     "TrimStart": "Почетак",
-    "TrimTitle": "Сечење"
+    "TrimTitle": "Сечење",
+    "ShellMenu": "Прикажи у контекстном менију",
+    "ShellMenuNote": "Одмах додаје Morvio Converter у мени датотека у Истраживачу."
   },
   "sr-Latn": {
     "NavConvert": "Konvertuj",
@@ -2093,7 +2133,9 @@
     "TrimEnd": "Kraj",
     "TrimHandle": "Prevucite da isečete. Tasteri I i O postavljaju početak i kraj na poziciju reprodukcije.",
     "TrimStart": "Početak",
-    "TrimTitle": "Sečenje"
+    "TrimTitle": "Sečenje",
+    "ShellMenu": "Prikaži u kontekstnom meniju",
+    "ShellMenuNote": "Odmah dodaje Morvio Converter u meni datoteka u Istraživaču."
   },
   "sv-SE": {
     "NavConvert": "Konvertera",
@@ -2191,7 +2233,9 @@
     "TrimEnd": "Slut",
     "TrimHandle": "Dra för att klippa. I och O sätter start och slut vid uppspelningspositionen.",
     "TrimStart": "Start",
-    "TrimTitle": "Klipp"
+    "TrimTitle": "Klipp",
+    "ShellMenu": "Visa i högerklicksmenyn",
+    "ShellMenuNote": "Lägger genast till Morvio Converter i Utforskarens filmeny."
   },
   "tr-TR": {
     "NavConvert": "Dönüştür",
@@ -2291,7 +2335,9 @@
     "HistoryYesterday": "Dün",
     "HistoryMissing": "Taşınmış ya da silinmiş",
     "HistoryForget": "Geçmişten kaldır",
-    "HistoryEmpty": "Henüz dönüştürülmüş dosya yok. Dönüştürdüğünüz dosyalar burada görünür."
+    "HistoryEmpty": "Henüz dönüştürülmüş dosya yok. Dönüştürdüğünüz dosyalar burada görünür.",
+    "ShellMenu": "Sağ tık menüsünde göster",
+    "ShellMenuNote": "Morvio Converter'ı Dosya Gezgini'ndeki dosya menüsüne hemen ekler."
   },
   "ur": {
     "NavConvert": "تبدیل کریں",
@@ -2389,7 +2435,9 @@
     "TrimEnd": "اختتام",
     "TrimHandle": "تراشنے کے لیے گھسیٹیں۔ I اور O پلے ہیڈ پر آغاز اور اختتام مقرر کرتے ہیں۔",
     "TrimStart": "آغاز",
-    "TrimTitle": "تراشیں"
+    "TrimTitle": "تراشیں",
+    "ShellMenu": "دائیں کلک مینو میں دکھائیں",
+    "ShellMenuNote": "Morvio Converter کو فوراً ایکسپلورر کے فائل مینو میں شامل کرتا ہے۔"
   },
   "vi-VN": {
     "NavConvert": "Chuyển đổi",
@@ -2489,7 +2537,9 @@
     "TrimEnd": "Kết thúc",
     "TrimHandle": "Kéo để cắt. Phím I và O đặt điểm bắt đầu và kết thúc tại đầu phát.",
     "TrimStart": "Bắt đầu",
-    "TrimTitle": "Cắt"
+    "TrimTitle": "Cắt",
+    "ShellMenu": "Hiển thị trong menu chuột phải",
+    "ShellMenuNote": "Thêm ngay Morvio Converter vào menu tệp của File Explorer."
   },
   "zh-CN": {
     "NavConvert": "转换",
@@ -2589,7 +2639,9 @@
     "TrimEnd": "结束",
     "TrimHandle": "拖动以裁剪。按 I 和 O 将开始和结束设在播放头处。",
     "TrimStart": "开始",
-    "TrimTitle": "裁剪"
+    "TrimTitle": "裁剪",
+    "ShellMenu": "在右键菜单中显示",
+    "ShellMenuNote": "立即将 Morvio Converter 添加到文件资源管理器的文件菜单。"
   },
   "zh-TW": {
     "NavConvert": "轉換",
@@ -2689,6 +2741,8 @@
     "TrimEnd": "結束",
     "TrimHandle": "拖曳以剪輯。按 I 和 O 將開始和結束設在播放頭位置。",
     "TrimStart": "開始",
-    "TrimTitle": "剪輯"
+    "TrimTitle": "剪輯",
+    "ShellMenu": "在右鍵選單中顯示",
+    "ShellMenuNote": "立即將 Morvio Converter 加入檔案總管的檔案選單。"
   }
 }
