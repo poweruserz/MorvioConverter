@@ -5,7 +5,8 @@ use std::path::PathBuf;
 
 use crate::recipes::Recipe;
 
-/// An entry under "Morvio Converter": a folder of the recipe names' `/`, or a recipe.
+/// An entry under "Morvio Converter": a submenu for what recipes make, a folder of the recipe
+/// names' `/`, or a recipe.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Node {
     Folder { name: String, children: Vec<Node> },
@@ -19,9 +20,52 @@ pub enum State {
     Enabled,
 }
 
+/// The submenus for what recipes make, in menu order, and the outputs in each; the app sorts
+/// formats the same way (`app/ui/formats.js`).
+const KINDS: [(&str, &[&str]); 4] = [
+    ("Video", &["avi", "mkv", "mp4", "ogv", "webm"]),
+    ("Audio", &["aac", "flac", "mp3", "ogg", "wav"]),
+    ("Image", &["avif", "gif", "ico", "jpg", "png", "webp"]),
+    ("Document", &["pdf"]),
+];
+
+/// Where `output` (any case) is in [`KINDS`].
+fn kind(output: &str) -> Option<usize> {
+    KINDS
+        .iter()
+        .position(|(_, outputs)| outputs.iter().any(|o| o.eq_ignore_ascii_case(output)))
+}
+
+/// The menu: recipes outside folders in a submenu for what they make ([`KINDS`]), then the
+/// user's folders and any recipe of another type, in file order.
+pub fn tree(recipes: &[Recipe]) -> Vec<Node> {
+    let mut kinds: [Vec<Node>; KINDS.len()] = Default::default();
+    let mut rest = Vec::new();
+    for node in folders(recipes) {
+        let at = match &node {
+            Node::Recipe(recipe) => kind(&recipe.output),
+            Node::Folder { .. } => None,
+        };
+        match at {
+            Some(i) => kinds[i].push(node),
+            None => rest.push(node),
+        }
+    }
+    KINDS
+        .iter()
+        .zip(kinds)
+        .filter(|(_, children)| !children.is_empty())
+        .map(|((name, _), children)| Node::Folder {
+            name: (*name).to_owned(),
+            children,
+        })
+        .chain(rest)
+        .collect()
+}
+
 /// The recipes in file order, `A/B/C` as `C` in folder `B` in folder `A`; a folder sits where
 /// its first recipe is.
-pub fn tree(recipes: &[Recipe]) -> Vec<Node> {
+fn folders(recipes: &[Recipe]) -> Vec<Node> {
     let mut nodes = Vec::new();
     for recipe in recipes {
         let mut level = &mut nodes;
@@ -90,6 +134,69 @@ mod tests {
         Recipe {
             name: name.to_owned(),
             inputs: inputs.iter().map(|&i| i.to_owned()).collect(),
+            output: String::new(),
+        }
+    }
+
+    /// A recipe making `output` from mp4.
+    fn makes(name: &str, output: &str) -> Node {
+        Node::Recipe(Recipe {
+            output: output.to_owned(),
+            ..r(name, &["mp4"])
+        })
+    }
+
+    #[test]
+    fn recipes_are_grouped_by_what_they_make() {
+        let made = |name, output| match makes(name, output) {
+            Node::Recipe(recipe) => recipe,
+            Node::Folder { .. } => unreachable!(),
+        };
+        let recipes = [
+            made("To Mp3", "mp3"),
+            made("To Mp4", "mp4"),
+            made("Small/To Mp4", "mp4"),
+            made("To Gif", "gif"),
+            made("To Pdf", "pdf"),
+            made("To Mkv", "MKV"),
+            made("Odd", "xyz"),
+        ];
+        assert_eq!(
+            tree(&recipes),
+            [
+                folder(
+                    "Video",
+                    vec![makes("To Mp4", "mp4"), makes("To Mkv", "MKV")]
+                ),
+                folder("Audio", vec![makes("To Mp3", "mp3")]),
+                folder("Image", vec![makes("To Gif", "gif")]),
+                folder("Document", vec![makes("To Pdf", "pdf")]),
+                folder("Small", vec![makes("Small/To Mp4", "mp4")]),
+                makes("Odd", "xyz"),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_kind_without_recipes_has_no_submenu() {
+        let Node::Recipe(mp3) = makes("To Mp3", "mp3") else {
+            unreachable!()
+        };
+        assert_eq!(
+            tree(&[mp3]),
+            [folder("Audio", vec![makes("To Mp3", "mp3")])]
+        );
+    }
+
+    #[test]
+    fn every_shipped_recipe_has_a_kind() {
+        for recipe in crate::recipes::defaults() {
+            assert!(
+                kind(&recipe.output).is_some(),
+                "{}: {}",
+                recipe.name,
+                recipe.output
+            );
         }
     }
 

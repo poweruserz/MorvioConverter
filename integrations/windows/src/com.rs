@@ -483,6 +483,7 @@ mod tests {
         Recipe {
             name: name.to_owned(),
             inputs: inputs.iter().map(|&i| i.to_owned()).collect(),
+            output: String::new(),
         }
     }
 

@@ -117,8 +117,13 @@ accepted by no recipe.
 
 - Root "Morvio Converter", icon `morvio-app.exe,0`, hidden (`ECS_HIDDEN`) when no recipe accepts
   any selected file, or when `morvio-app.exe` is not next to the DLL.
-- Recipes in file order; a name `A/B/C` puts `C` in submenu `B` inside submenu `A`, each folder
-  placed where its first recipe is. A recipe is listed if it accepts at least one selected file and
+- Recipes outside folders go into a submenu for what they make: Video, Audio, Image (GIF included,
+  as in the app) or Document, in that order, each in file order; a kind with no recipe has no
+  submenu. The user asked for this after the live check (2026-12-04): the old menu's one long
+  list is hard to scan. Names keep the recipe's own spelling ("To Mp3"), as the app shows them.
+- Then the user's folders, in file order; a name `A/B/C` puts `C` in submenu `B` inside submenu
+  `A`, each folder placed where its first recipe is. A recipe whose output is not a known type stays
+  at this level too. A recipe is listed if it accepts at least one selected file and
   enabled (`ECS_ENABLED`) only if it accepts all of them, else `ECS_DISABLED`. Folders whose
   recipes are all unlisted are not shown.
 - A separator (`ECF_ISSEPARATOR`), then "Open Morvio Converter", which starts the app with no

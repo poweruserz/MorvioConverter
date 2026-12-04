@@ -4,12 +4,16 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
-/// A recipe's name and the inputs it takes; the rest of the recipe is the app's business.
+/// A recipe's name, the inputs it takes and what it makes; the rest of the recipe is the app's
+/// business.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Recipe {
     pub name: String,
     #[serde(default)]
     pub inputs: Vec<String>,
+    /// The output's extension: `mp3`.
+    #[serde(default)]
+    pub output: String,
 }
 
 impl Recipe {
@@ -68,6 +72,7 @@ mod tests {
         Recipe {
             name: name.to_owned(),
             inputs: inputs.iter().map(|&i| i.to_owned()).collect(),
+            output: String::new(),
         }
     }
 
@@ -98,7 +103,13 @@ mod tests {
             "[[preset]]\nname = \"Mine/To Ogg\"\noutput = \"ogg\"\ninputs = [\"WAV\"]\n\
              template = \"(p)(f)\"\n\n[preset.settings]\naudio_bitrate = 128\n",
         );
-        assert_eq!(load(Some(&file)), [r("Mine/To Ogg", &["WAV"])]);
+        assert_eq!(
+            load(Some(&file)),
+            [Recipe {
+                output: "ogg".to_owned(),
+                ..r("Mine/To Ogg", &["WAV"])
+            }]
+        );
     }
 
     #[test]
