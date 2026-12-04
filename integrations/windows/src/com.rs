@@ -3,12 +3,14 @@
 //! `E_FAIL` instead of unwinding into Explorer.
 #![allow(unsafe_code)]
 
+use std::cell::RefCell;
+use std::collections::BTreeSet;
 use std::ffi::{OsString, c_void};
 use std::os::windows::ffi::OsStringExt;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
 use std::ptr::null_mut;
-use std::sync::Arc;
+use std::rc::Rc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use windows::Win32::Foundation::{
@@ -73,6 +75,10 @@ struct Context {
     app: PathBuf,
     /// The recipes; `None` reads the user's file at each use, so a saved change shows at once.
     recipes: Option<Vec<Recipe>>,
+    /// The last selection asked about and its extensions (`None`: not all in the file system).
+    /// Explorer asks every entry about the same selection; reading it once keeps a menu over
+    /// thousands of files quick. Holding the array keeps another from taking its address.
+    seen: RefCell<Option<(IShellItemArray, Option<BTreeSet<String>>)>>,
 }
 
 impl Context {
@@ -80,6 +86,21 @@ impl Context {
         self.recipes
             .clone()
             .unwrap_or_else(|| recipes::load(recipes::user_file().as_deref()))
+    }
+
+    /// The selection's extensions, or `None` when there is none or an item is outside the file
+    /// system.
+    fn extensions(&self, items: Option<&IShellItemArray>) -> Option<BTreeSet<String>> {
+        let items = items?;
+        let mut seen = self.seen.borrow_mut();
+        if let Some((array, extensions)) = &*seen
+            && array.as_raw() == items.as_raw()
+        {
+            return extensions.clone();
+        }
+        let extensions = selection(Some(items)).map(|files| menu::extensions(&files));
+        *seen = Some((items.clone(), extensions.clone()));
+        extensions
     }
 }
 
@@ -93,15 +114,15 @@ enum Kind {
 #[implement(IExplorerCommand)]
 struct Command {
     kind: Kind,
-    context: Arc<Context>,
+    context: Rc<Context>,
     _alive: Alive,
 }
 
 impl Command {
-    fn create(kind: Kind, context: &Arc<Context>) -> IExplorerCommand {
+    fn create(kind: Kind, context: &Rc<Context>) -> IExplorerCommand {
         Self {
             kind,
-            context: Arc::clone(context),
+            context: Rc::clone(context),
             _alive: Alive::new(),
         }
         .into()
@@ -109,11 +130,8 @@ impl Command {
 
     fn root_state(&self, items: Option<&IShellItemArray>) -> _EXPCMDSTATE {
         let shown = self.context.app.is_file()
-            && selection(items).is_some_and(|files| {
-                menu::shown(
-                    &menu::tree(&self.context.recipes()),
-                    &menu::extensions(&files),
-                )
+            && self.context.extensions(items).is_some_and(|extensions| {
+                menu::shown(&menu::tree(&self.context.recipes()), &extensions)
             });
         if shown { ECS_ENABLED } else { ECS_HIDDEN }
     }
@@ -154,13 +172,17 @@ impl IExplorerCommand_Impl for Command_Impl {
         guard(|| {
             let state = match &self.kind {
                 Kind::Root => self.root_state(items.as_ref()),
-                Kind::Node(node) => selection(items.as_ref()).map_or(ECS_HIDDEN, |files| {
-                    match menu::state(node, &menu::extensions(&files)) {
-                        State::Hidden => ECS_HIDDEN,
-                        State::Disabled => ECS_DISABLED,
-                        State::Enabled => ECS_ENABLED,
-                    }
-                }),
+                Kind::Node(node) => {
+                    self.context
+                        .extensions(items.as_ref())
+                        .map_or(ECS_HIDDEN, |extensions| {
+                            match menu::state(node, &extensions) {
+                                State::Hidden => ECS_HIDDEN,
+                                State::Disabled => ECS_DISABLED,
+                                State::Enabled => ECS_ENABLED,
+                            }
+                        })
+                }
                 Kind::Separator | Kind::Open => ECS_ENABLED,
             };
             Ok(state.0 as u32)
@@ -299,9 +321,10 @@ impl IClassFactory_Impl for Factory_Impl {
             if !outer.is_null() {
                 return Err(CLASS_E_NOAGGREGATION.into());
             }
-            let context = Arc::new(Context {
+            let context = Rc::new(Context {
                 app: app_path(),
                 recipes: None,
+                seen: RefCell::default(),
             });
             unsafe { Command::create(Kind::Root, &context).query(iid, object) }.ok()
         })
@@ -435,12 +458,17 @@ extern "system" fn DllUnregisterServer() -> HRESULT {
 #[cfg(test)]
 mod tests {
     use std::ptr::null_mut;
+    use std::sync::Arc;
 
+    use windows::Win32::Foundation::PROPERTYKEY;
     use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoTaskMemFree};
+    use windows::Win32::System::SystemServices::SFGAO_FLAGS;
     use windows::Win32::UI::Shell::Common::ITEMIDLIST;
+    use windows::Win32::UI::Shell::PropertiesSystem::GETPROPERTYSTOREFLAGS;
     use windows::Win32::UI::Shell::{
-        _EXPCMDFLAGS, _EXPCMDSTATE, IShellItem, SHCreateItemFromParsingName,
-        SHCreateShellItemArrayFromIDLists, SHCreateShellItemArrayFromShellItem, SHParseDisplayName,
+        _EXPCMDFLAGS, _EXPCMDSTATE, IEnumShellItems, IShellItem, IShellItemArray_Impl,
+        SHCreateItemFromParsingName, SHCreateShellItemArrayFromIDLists,
+        SHCreateShellItemArrayFromShellItem, SHParseDisplayName, SIATTRIBFLAGS,
     };
     use windows::core::{HSTRING, w};
 
@@ -488,9 +516,10 @@ mod tests {
     }
 
     fn root(recipes: Vec<Recipe>, app: PathBuf) -> IExplorerCommand {
-        let context = Arc::new(Context {
+        let context = Rc::new(Context {
             app,
             recipes: Some(recipes),
+            seen: RefCell::default(),
         });
         Command::create(Kind::Root, &context)
     }
@@ -609,6 +638,85 @@ mod tests {
             DllGetClassObject(&other, &IClassFactory::IID, &mut object),
             CLASS_E_CLASSNOTAVAILABLE
         );
+    }
+
+    /// Explorer's selection, counting how often an item is read.
+    #[implement(IShellItemArray)]
+    struct Counted {
+        items: Vec<IShellItem>,
+        reads: Arc<AtomicUsize>,
+    }
+
+    impl IShellItemArray_Impl for Counted_Impl {
+        fn BindToHandler(
+            &self,
+            _: Ref<IBindCtx>,
+            _: *const GUID,
+            _: *const GUID,
+            _: *mut *mut c_void,
+        ) -> Result<()> {
+            Err(E_NOTIMPL.into())
+        }
+        fn GetPropertyStore(
+            &self,
+            _: GETPROPERTYSTOREFLAGS,
+            _: *const GUID,
+            _: *mut *mut c_void,
+        ) -> Result<()> {
+            Err(E_NOTIMPL.into())
+        }
+        fn GetPropertyDescriptionList(
+            &self,
+            _: *const PROPERTYKEY,
+            _: *const GUID,
+            _: *mut *mut c_void,
+        ) -> Result<()> {
+            Err(E_NOTIMPL.into())
+        }
+        fn GetAttributes(&self, _: SIATTRIBFLAGS, _: SFGAO_FLAGS) -> Result<SFGAO_FLAGS> {
+            Err(E_NOTIMPL.into())
+        }
+        fn GetCount(&self) -> Result<u32> {
+            Ok(self.items.len() as u32)
+        }
+        fn GetItemAt(&self, index: u32) -> Result<IShellItem> {
+            self.reads.fetch_add(1, Ordering::Relaxed);
+            Ok(self.items[index as usize].clone())
+        }
+        fn EnumItems(&self) -> Result<IEnumShellItems> {
+            Err(E_NOTIMPL.into())
+        }
+    }
+
+    #[test]
+    fn the_selection_is_read_once_per_menu() {
+        init();
+        let reads = Arc::new(AtomicUsize::new(0));
+        let items = [temp("e.mp4"), temp("f.wav")]
+            .iter()
+            .map(|path| {
+                unsafe { SHCreateItemFromParsingName(&HSTRING::from(path.as_os_str()), None) }
+                    .unwrap()
+            })
+            .collect();
+        let array: IShellItemArray = Counted {
+            items,
+            reads: Arc::clone(&reads),
+        }
+        .into();
+        let command = root(
+            vec![
+                r("To Mp4", &["mp4"]),
+                r("To Mp3", &["mp4", "wav"]),
+                r("Audio/To Ogg", &["wav"]),
+            ],
+            app(),
+        );
+        assert_eq!(state_of(&command, Some(&array)), ECS_ENABLED);
+        for child in children(&command) {
+            state_of(&child, Some(&array));
+        }
+        assert_eq!(reads.load(Ordering::Relaxed), 2, "each file is read once");
     }
 
     #[test]

@@ -30,6 +30,13 @@ windows = { version = "0.62.2", features = [
 # `#[implement]` expands to paths in `windows_core`.
 windows-core = "0.62.2"
 
+[target.'cfg(windows)'.dev-dependencies]
+# For a test double of Explorer's selection (`IShellItemArray`).
+windows = { version = "0.62.2", features = [
+    "Win32_System_SystemServices",
+    "Win32_UI_Shell_PropertiesSystem",
+] }
+
 # Not the workspace's lints: COM needs `unsafe`, allowed in `com.rs` alone.
 [lints.rust]
 unsafe_code = "deny"
