@@ -4,7 +4,7 @@ import { element, iconButton } from './dom.js';
 import { defaultsOf, field, label, stepList } from './editors.js';
 import { INPUT_GROUPS } from './formats.js';
 import { t } from './i18n.js';
-import { kindLabel, recipeGroups } from './studio-pure.js';
+import { groupNeighbour, kindLabel, recipeGroups } from './studio-pure.js';
 import { changed, data } from './store.js';
 
 const view = document.getElementById('view-recipes');
@@ -158,8 +158,9 @@ function insert(preset) {
 
 function move(step) {
   const presets = data.presets;
-  const target = selected + step;
-  if (!presets[selected] || !presets[target]) return;
+  // Past its neighbour in the list as shown: the one next to it in the file may sit in another group.
+  const target = groupNeighbour(presets, selected, step);
+  if (target < 0) return;
   [presets[selected], presets[target]] = [presets[target], presets[selected]];
   changed();
   choose(target);

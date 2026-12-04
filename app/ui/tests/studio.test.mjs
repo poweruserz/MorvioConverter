@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { defaultRecipe, groupOf, jobFile, recipeGroups, shownPicture } from '../studio-pure.js';
+import { defaultRecipe, groupOf, groupNeighbour, jobFile, recipeGroups, shownPicture } from '../studio-pure.js';
 
 const outputOf = (name) => name.slice(3).toLowerCase();
 
@@ -63,4 +63,23 @@ test('recipes outside folders group by what they make, then each folder', () =>
 test('a grouped item is the recipe itself', () => {
   const recipe = { name: 'Small/To Mp3', output: 'mp3' };
   assert.equal(recipeGroups([recipe])[0].items[0].recipe, recipe);
+});
+
+test('a recipe moves past the next one in its group, not in the file', () => {
+  const recipes = [
+    { name: 'To Mp3', output: 'mp3' },
+    { name: 'To Mp4', output: 'mp4' },
+    { name: 'To Wav', output: 'wav' },
+  ];
+  assert.equal(groupNeighbour(recipes, 0, 1), 2);
+  assert.equal(groupNeighbour(recipes, 2, -1), 0);
+});
+
+test('the first and last of a group stay put', () => {
+  const recipes = [
+    { name: 'To Mp3', output: 'mp3' },
+    { name: 'To Mp4', output: 'mp4' },
+  ];
+  assert.equal(groupNeighbour(recipes, 0, -1), -1);
+  assert.equal(groupNeighbour(recipes, 0, 1), -1);
 });

@@ -71,3 +71,10 @@ export function recipeGroups(recipes) {
   }
   return [...groups.values()].filter((group) => group.items.length);
 }
+
+/** Where the recipe at `index` goes when moved by `step` (±1) in its group as shown; -1 at the group's edge. */
+export function groupNeighbour(recipes, index, step) {
+  const items = recipeGroups(recipes).find((group) => group.items.some(({ recipe }) => recipe === recipes[index]))?.items ?? [];
+  const neighbour = items[items.findIndex(({ recipe }) => recipe === recipes[index]) + step]?.recipe;
+  return neighbour ? recipes.indexOf(neighbour) : -1;
+}
