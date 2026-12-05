@@ -109,6 +109,8 @@ fn playable_file(path: &Path) -> Result<(), String> {
 }
 
 /// Lets the window's player read `path`, and nothing else.
+///
+/// Safe only while the CSP keeps `asset:` to `media-src`: in `connect-src` or `img-src` it would be a raw file read.
 #[tauri::command]
 pub fn allow_playback(app: AppHandle, path: PathBuf) -> Result<(), String> {
     playable_file(&path)?;

@@ -51,6 +51,14 @@ test('play from the end starts again from 0', () => {
 });
 
 test('keys_in_form_controls_are_left_to_them', () => {
-  for (const tag of ['BUTTON', 'SELECT', 'INPUT', 'TEXTAREA']) assert.equal(ownsKey(tag), true, tag);
-  assert.equal(ownsKey('DIV'), false);
+  assert.equal(ownsKey({ tagName: 'BUTTON' }, ' '), true, 'Space presses a button');
+  assert.equal(ownsKey({ tagName: 'SELECT' }, 'k'), true);
+  assert.equal(ownsKey({ tagName: 'TEXTAREA' }, 'j'), true);
+  assert.equal(ownsKey({ tagName: 'INPUT', type: 'text' }, 'l'), true);
+  assert.equal(ownsKey({ tagName: 'DIV' }, ' '), false);
+});
+
+test('the player keys work after a button or the volume is clicked', () => {
+  for (const key of ['k', 'j', 'l', ',', '.']) assert.equal(ownsKey({ tagName: 'BUTTON' }, key), false, key);
+  assert.equal(ownsKey({ tagName: 'INPUT', type: 'range' }, 'l'), false);
 });

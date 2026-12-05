@@ -42,5 +42,10 @@ export function frameStep(at, fps, step, duration) {
 // Play at the end starts again from the start.
 export const playFrom = (at, duration) => (at >= duration - 0.01 ? 0 : at);
 
-// Keys pressed in these are theirs: Space presses a button, letters type.
-export const ownsKey = (tagName) => ['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].includes(tagName);
+/** Whether a key pressed in `target` is the control's own: Space presses a button, a field types every key. */
+export function ownsKey(target, key) {
+  const { tagName, type } = target;
+  if (tagName === 'BUTTON') return key === ' ';
+  if (tagName === 'INPUT') return type !== 'range';
+  return tagName === 'SELECT' || tagName === 'TEXTAREA';
+}

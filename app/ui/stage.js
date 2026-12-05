@@ -453,6 +453,7 @@ function attach(media) {
   const current = view;
   const file = current.file;
   current.media = media;
+  media.hidden = current.showing === 'result';
   if (media.tagName === 'VIDEO') current.parts.preview.prepend(media);
   media.addEventListener('loadeddata', () => {
     const current = showing(media);
@@ -485,15 +486,21 @@ function attach(media) {
   media.addEventListener('error', () => {
     const current = showing(media);
     if (!current) return;
-    // The window could not play it after all: a copy plays instead, and ffmpeg shows the frame.
+    // The window could not play it after all: a copy plays instead, once, and ffmpeg shows the frame.
+    const copyFailed = !current.native;
     current.media = null;
     current.native = false;
     file.needsCopy = true;
-    media.remove();
+    drop(media);
     current.parts.preview?.classList.remove('media-ready', 'scrubbing');
     showPlaying();
     sharpen();
-    if (file.wantsPlay) playFromCopy(file);
+    if (copyFailed) {
+      file.cannotPlay = true;
+      showNote();
+    } else if (file.wantsPlay) {
+      playFromCopy(file);
+    }
   });
   if (current.at > 0) media.currentTime = current.at;
   showPlaying();
@@ -645,6 +652,7 @@ function markShowing(current) {
 function enterResult(current, output) {
   const file = current.file;
   current.showing = 'result';
+  file.wantsPlay = false;
   markShowing(current);
   if (file.result?.path !== output) file.result = { path: output };
   if (current.media) {
@@ -807,8 +815,10 @@ export function render() {
     view.parts.preview = preview;
     if (view.media?.tagName === 'VIDEO') {
       // Moved within this task, so it goes on playing.
+      // A redraw shows the Original, so a video hidden behind the Result shows again.
+      view.media.hidden = false;
       preview.prepend(view.media);
-      if (before.parts.preview?.classList.contains('media-ready')) preview.classList.add('media-ready');
+      if (view.media.readyState >= 2) preview.classList.add('media-ready');
     }
     const made = madePicture(file);
     if (made) preview.append(pictureToggle(made));
@@ -839,7 +849,7 @@ export function render() {
 
 studio.events.addEventListener('files', render);
 column.addEventListener('keydown', (event) => {
-  if (!view?.parts.play || ownsKey(event.target.tagName) || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (!view?.parts.play || ownsKey(event.target, event.key) || event.ctrlKey || event.metaKey || event.altKey) return;
   const actions = {
     ' ': togglePlay,
     // K only pauses: with no player yet, it stops waiting for a copy.
