@@ -22,7 +22,7 @@ const LARGE: u32 = 960;
 const FILMSTRIP_FRAMES: usize = 40;
 const WAVEFORM_PEAKS: usize = 1000;
 
-type Key = (PathBuf, Option<SystemTime>);
+pub(crate) type Key = (PathBuf, Option<SystemTime>);
 
 /// The newest `limit` values used, newest last.
 struct Cache<K, T> {
@@ -100,7 +100,7 @@ impl Previews {
     }
 }
 
-fn key(path: &Path) -> Key {
+pub(crate) fn key(path: &Path) -> Key {
     let modified = std::fs::metadata(path).and_then(|m| m.modified()).ok();
     (path.to_path_buf(), modified)
 }
@@ -134,7 +134,7 @@ fn is_still(path: &Path) -> bool {
     ext == "pdf" || images::IMAGE_INPUTS.contains(&ext.as_str())
 }
 
-fn facts_of(app: &AppHandle, path: &Path) -> Result<Facts, String> {
+pub(crate) fn facts_of(app: &AppHandle, path: &Path) -> Result<Facts, String> {
     let previews = app.state::<Previews>();
     previews.facts.get_or_make(key(path), || {
         media::facts(&ffmpeg_exe(), path).map_err(|e| e.to_string())

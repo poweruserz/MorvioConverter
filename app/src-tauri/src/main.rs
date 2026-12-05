@@ -7,6 +7,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod history;
+mod playback;
 mod previews;
 mod shell_menu;
 
@@ -590,6 +591,9 @@ fn main() -> tauri::Result<()> {
             previews::filmstrip,
             previews::waveform,
             previews::estimate,
+            playback::allow_playback,
+            playback::playback_copy,
+            playback::drop_playback_copy,
             history::history,
             history::forget,
             history::open_path,
@@ -613,6 +617,10 @@ fn main() -> tauri::Result<()> {
             );
             let (presets, notice) = load_presets();
             app.manage(previews::Previews::default());
+            if let Some(folder) = playback::folder(&handle) {
+                playback::clear(&folder);
+            }
+            app.manage(playback::Copies::default());
             app.manage(AppState {
                 jobs,
                 queue,
@@ -631,6 +639,10 @@ fn main() -> tauri::Result<()> {
     app.run(|app, event| {
         if let RunEvent::Exit = event {
             stop_jobs(app);
+            app.state::<playback::Copies>().stop_all();
+            if let Some(folder) = playback::folder(app) {
+                playback::clear(&folder);
+            }
         }
     });
     Ok(())
