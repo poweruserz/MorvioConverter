@@ -1,16 +1,20 @@
 // The stage: the selected file large, its timeline (ruler, filmstrip, waveform and playhead) and
 // its facts beside what the recipe makes of them. Previews of the selected file only.
 
-import { element, icon } from './dom.js';
+import { element, icon, iconButton } from './dom.js';
 import { codecName, pictureText, resultOf } from './estimate-pure.js';
 import { extensionOf, fileName, kindOf } from './formats.js';
 import { currentLocale, formatSize, list, t } from './i18n.js';
+import { SPEEDS, frameStep, nextSpeed, ownsKey, playFrom, playsNatively } from './player-pure.js';
+import { applySession, copyOf, mediaFor, session } from './player.js';
 import * as studio from './studio.js';
 import { shownPicture } from './studio-pure.js';
 import { formatTick, formatTime, tickStep } from './timecode.js';
 
 const { invoke } = window.__TAURI__.core;
 const column = document.getElementById('stage');
+// Asked which codecs the window's player can play.
+const probe = document.createElement('video');
 
 /** The file on the stage and what belongs to it: the playhead, frames, peaks and elements. */
 let view = null;
@@ -92,6 +96,11 @@ function pictureToggle(output) {
     view.showing = which;
     for (const button of buttons) button.ariaPressed = String(button.dataset.which === which);
     const current = view;
+    if (current.media) {
+      current.media.pause();
+      current.parts.preview.classList.toggle('media-ready', which === 'original' && current.media.readyState >= 2);
+      if (which === 'original') return;
+    }
     const { path, at } = shownPicture(which, output, current.file.path, current.parts.timeline ? current.at : null);
     const picture = await invoke('preview', { path, at }).catch(() => '');
     if (picture && view === current && current.showing === which) current.parts.picture.src = picture;
@@ -151,6 +160,17 @@ function showFrame() {
   view.parts.picture.src = strip[index];
 }
 
+/** Moves the playhead and the clock to `view.at`. */
+function place() {
+  const { playhead, timeline, clock } = view.parts;
+  if (!playhead) return;
+  playhead.style.left = `${(view.at / Math.max(duration(), 0.001)) * 100}%`;
+  timeline.ariaValueNow = String(view.at);
+  timeline.ariaValueText = time(view.at);
+  clock.textContent = time(view.at);
+}
+
+/** Moves to `at` while dragging or stepping: filmstrip frames stand in until a sharp one comes. */
 function seek(at) {
   view.at = Math.min(duration(), Math.max(0, at));
   if (view.showing === 'result') {
@@ -158,12 +178,16 @@ function seek(at) {
     view.showing = 'original';
     for (const button of column.querySelectorAll('.picture-toggle button')) button.ariaPressed = String(button.dataset.which === 'original');
   }
-  const { playhead, timeline, clock } = view.parts;
-  const share = `${(view.at / Math.max(duration(), 0.001)) * 100}%`;
-  playhead.style.left = share;
-  timeline.ariaValueNow = String(view.at);
-  timeline.ariaValueText = time(view.at);
-  clock.textContent = time(view.at);
+  const media = view.media;
+  if (media) {
+    // Playing goes on once the drag is let go and the picture is there.
+    if (!media.paused) {
+      view.resume = true;
+      media.pause();
+    }
+    view.parts.preview?.classList.add('scrubbing');
+  }
+  place();
   showFrame();
 }
 
@@ -171,6 +195,11 @@ function seek(at) {
 function sharpen() {
   clearTimeout(sharpen.timer);
   const current = view;
+  // The window's player shows the exact frame itself.
+  if (current.media) {
+    current.media.currentTime = current.at;
+    return;
+  }
   sharpen.timer = setTimeout(async () => {
     const at = current.at;
     const picture = await invoke('preview', { path: current.file.path, at }).catch(() => '');
@@ -325,14 +354,7 @@ async function load(current) {
     });
   }
   if (facts.video_codec && facts.duration) {
-    // The frame under the playhead first: the filmstrip's ffmpeg runs would hold it up.
-    const at = current.at;
-    invoke('preview', { path, at }).catch(() => '').then((picture) => {
-      if (view !== current) return;
-      if (picture && current.at === at) {
-        current.parts.picture.src = picture;
-        current.sharp = true;
-      }
+    const strip = () =>
       invoke('filmstrip', { path }).then((strip) => {
         if (view !== current) return;
         current.strip = strip;
@@ -341,7 +363,20 @@ async function load(current) {
         if (!current.sharp) showFrame();
         if (!strip.length) noPicture(current);
       }, () => noPicture(current));
-    });
+    // A file the window plays shows its frames itself.
+    if (current.native) strip();
+    else {
+      // The frame under the playhead first: the filmstrip's ffmpeg runs would hold it up.
+      const at = current.at;
+      invoke('preview', { path, at }).catch(() => '').then((picture) => {
+        if (view !== current) return;
+        if (picture && current.at === at) {
+          current.parts.picture.src = picture;
+          current.sharp = true;
+        }
+        strip();
+      });
+    }
   }
   if (facts.audio_codec) {
     invoke('waveform', { path }).then((peaks) => {
@@ -352,10 +387,252 @@ async function load(current) {
   }
 }
 
+/* Playing */
+
+/** The view showing `media`, while it is still on the stage. */
+const showing = (media) => (view?.media === media ? view : null);
+
+/** The window's player shows the frame: the stand-in picture gives way, and playing goes on. */
+function shown(media) {
+  const current = showing(media);
+  if (!current) return;
+  current.parts.preview?.classList.remove('scrubbing');
+  if (current.showing === 'original') current.parts.preview?.classList.add('media-ready');
+  if (current.resume) {
+    current.resume = false;
+    media.play().catch(() => {});
+  }
+}
+
+/** Moves the playhead and the clock with the playing time, a frame at a time. */
+function follow(media) {
+  const step = () => {
+    const current = showing(media);
+    if (!current || media.paused || current.resume) return;
+    current.at = Math.min(media.currentTime, duration());
+    place();
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+function showPlaying() {
+  const button = view?.parts.play;
+  if (!button) return;
+  const playing = Boolean(view.media && !view.media.paused);
+  button.replaceChildren(icon(playing ? 'pause' : 'play'));
+  button.title = button.ariaLabel = t(playing ? 'Pause' : 'Play');
+}
+
+/** The copy's progress over the preview while ▶ waits for it, or why nothing plays. */
+function showNote() {
+  const preview = view?.parts.preview;
+  if (!preview) return;
+  const { copy, cannotPlay, wantsPlay } = view.file;
+  const waiting = copy?.making && wantsPlay && !view.media;
+  const text = cannotPlay ? t('PlaybackFailed') : waiting ? t('PreparingPlayback', Math.round(copy.fraction * 100)) : '';
+  if (!text) {
+    view.parts.note?.remove();
+    view.parts.note = null;
+    return;
+  }
+  if (!view.parts.note) {
+    view.parts.note = element('div', { className: 'playback-note', role: 'status' }, element('span', { className: 'spinner' }), element('span'));
+    preview.append(view.parts.note);
+  }
+  view.parts.note.classList.toggle('failed', Boolean(cannotPlay));
+  view.parts.note.lastChild.textContent = text;
+}
+
+/** Puts `media` on the stage for the file shown, and follows what it does. */
+function attach(media) {
+  const current = view;
+  const file = current.file;
+  current.media = media;
+  if (media.tagName === 'VIDEO') current.parts.preview.prepend(media);
+  media.addEventListener('loadeddata', () => {
+    const current = showing(media);
+    if (!current) return;
+    if (Math.abs(media.currentTime - current.at) > 0.05) media.currentTime = current.at;
+    else shown(media);
+  });
+  media.addEventListener('seeked', () => shown(media));
+  media.addEventListener('play', () => {
+    showPlaying();
+    follow(media);
+  });
+  media.addEventListener('pause', () => {
+    const current = showing(media);
+    if (!current) return;
+    showPlaying();
+    // A pause for a drag keeps the dragged time.
+    if (!current.resume) {
+      current.at = Math.min(media.currentTime, duration());
+      place();
+    }
+  });
+  media.addEventListener('ended', () => {
+    const current = showing(media);
+    if (!current) return;
+    current.at = duration();
+    place();
+    showPlaying();
+  });
+  media.addEventListener('error', () => {
+    const current = showing(media);
+    if (!current) return;
+    // The window could not play it after all: a copy plays instead, and ffmpeg shows the frame.
+    current.media = null;
+    current.native = false;
+    file.needsCopy = true;
+    media.remove();
+    current.parts.preview?.classList.remove('media-ready', 'scrubbing');
+    showPlaying();
+    sharpen();
+    if (file.wantsPlay) playFromCopy(file);
+  });
+  if (current.at > 0) media.currentTime = current.at;
+  showPlaying();
+}
+
+/** Stops `media` reading its file. */
+function drop(media) {
+  media.pause();
+  media.removeAttribute('src');
+  media.load();
+  media.remove();
+}
+
+/** Gives the file on the stage the window's own player. */
+function attachNative() {
+  const { file } = view;
+  mediaFor(file.path, Boolean(file.facts.video_codec)).then(
+    (media) => {
+      if (view?.file === file && view.native && !view.media) return attach(media);
+      // Asked twice by quick redraws: the spare one stops reading the file.
+      drop(media);
+    },
+    () => {
+      file.needsCopy = true;
+      if (view?.file !== file) return;
+      view.native = false;
+      sharpen();
+    },
+  );
+}
+
+/** Plays `file` from a copy, made first when there is none yet. */
+async function playFromCopy(file) {
+  const copy = copyOf(file, () => view?.file === file && showNote());
+  showNote();
+  const media = await copy.promise.then((path) => mediaFor(path, Boolean(file.facts.video_codec))).catch(() => null);
+  if (view?.file !== file) return media && drop(media);
+  if (!media) {
+    file.cannotPlay = true;
+    return showNote();
+  }
+  if (view.media || !file.wantsPlay) {
+    drop(media);
+    return showNote();
+  }
+  view.resume = true;
+  attach(media);
+  showNote();
+}
+
+/** ▶ and ⏸: plays from the playhead, or from the start at the end. */
+function togglePlay() {
+  const current = view;
+  if (!current?.parts.play) return;
+  const { file, media } = current;
+  if (media && !media.paused) return media.pause();
+  if (!media && file.copy?.making && file.wantsPlay) {
+    // ⏸ while the copy is made: it is not played once ready.
+    file.wantsPlay = false;
+    return showNote();
+  }
+  file.wantsPlay = true;
+  const from = playFrom(current.at, duration());
+  if (from !== current.at) {
+    current.at = from;
+    place();
+  }
+  if (!media) return current.native ? undefined : playFromCopy(file);
+  if (Math.abs(media.currentTime - from) > 0.05) {
+    current.resume = true;
+    media.currentTime = from;
+  } else {
+    media.play().catch(() => {});
+  }
+}
+
+/** One frame back (-1) or on (1); a playing file pauses. */
+function stepFrame(step) {
+  const media = view.media;
+  const at = (from) => frameStep(from, view.file.facts.fps, step, duration());
+  if (!media) {
+    seek(at(view.at));
+    return sharpen();
+  }
+  if (!media.paused) {
+    media.pause();
+    view.at = media.currentTime;
+  }
+  view.at = at(view.at);
+  place();
+  media.currentTime = view.at;
+}
+
+function setSpeed(speed) {
+  session.speed = speed;
+  if (view?.media) applySession(view.media);
+  if (view?.parts.speed) view.parts.speed.value = String(speed);
+}
+
+function setSound(volume, muted) {
+  Object.assign(session, { volume, muted });
+  if (view?.media) applySession(view.media);
+  const { mute, volume: slider } = view?.parts ?? {};
+  if (mute) {
+    mute.replaceChildren(icon(muted ? 'mute' : 'sound'));
+    mute.title = mute.ariaLabel = t(muted ? 'Unmute' : 'Mute');
+  }
+  if (slider) slider.value = String(volume);
+}
+
+/** ⏮ ▶ ⏭, the clock, the speed and the sound. */
+function controls(file) {
+  const ghost = { iconOnly: true, className: 'ghost' };
+  const play = iconButton('play', t('Play'), togglePlay, ghost);
+  const back = iconButton('frame-back', t('PreviousFrame'), () => stepFrame(-1), ghost);
+  const forward = iconButton('frame-forward', t('NextFrame'), () => stepFrame(1), ghost);
+  const number = new Intl.NumberFormat(currentLocale());
+  const speed = element('select', { className: 'speed', title: t('PlaybackSpeed'), ariaLabel: t('PlaybackSpeed') }, ...SPEEDS.map((value) => element('option', { value: String(value), textContent: `${number.format(value)}×` })));
+  speed.value = String(session.speed);
+  speed.addEventListener('change', () => setSpeed(Number(speed.value)));
+  const mute = iconButton('sound', t('Mute'), () => setSound(session.volume, !session.muted), ghost);
+  const volume = element('input', { type: 'range', className: 'volume', min: '0', max: '1', step: '0.05', title: t('Volume'), ariaLabel: t('Volume') });
+  volume.addEventListener('input', () => setSound(Number(volume.value), false));
+  view.parts.clock = element('span', { className: 'clock' });
+  Object.assign(view.parts, { play, speed, mute, volume });
+  const clock = element('span', { className: 'clock-line' }, view.parts.clock, element('span', { className: 'muted', textContent: ` / ${time(file.facts.duration)}` }));
+  return element('div', { className: 'player-line' }, back, play, forward, clock, element('span', { className: 'grow' }), speed, mute, volume);
+}
+
+/** Lets go of the player of a file leaving the stage, so nothing plays on unseen. */
+function release(old) {
+  old.file.wantsPlay = false;
+  const media = old.media;
+  if (!media) return;
+  old.media = null;
+  drop(media);
+}
+
 /** Redraws the column. */
 export function render() {
   waveSizes.disconnect();
   const chosen = studio.selected();
+  if (view && !(chosen.length === 1 && chosen[0] === view.file)) release(view);
   if (!studio.files.length) {
     view = null;
     return column.replaceChildren(empty());
@@ -367,11 +644,13 @@ export function render() {
   const file = chosen[0];
   const before = view?.file === file ? view : null;
   const facts = file.facts;
-  view = { file, at: before?.at ?? 0, strip: before?.strip ?? null, peaks: before?.peaks ?? null, withFacts: Boolean(facts), showing: 'original', parts: {} };
+  const native = timed(file) && !file.needsCopy && playsNatively(file.ext, facts, (type) => probe.canPlayType(type));
+  view = { file, at: before?.at ?? 0, strip: before?.strip ?? null, peaks: before?.peaks ?? null, withFacts: Boolean(facts), showing: 'original', native, media: before?.media ?? null, resume: false, parts: {} };
   const parts = [element('header', { className: 'stage-head' }, element('h1', { textContent: fileName(file.path), title: file.path }))];
   if (facts?.audio_codec && !facts.video_codec) {
     view.parts.bigWave = element('canvas', { className: 'wave big-wave' });
-    parts.push(element('div', { className: 'preview sound' }, view.parts.bigWave));
+    view.parts.preview = element('div', { className: 'preview sound', tabIndex: -1 }, view.parts.bigWave);
+    parts.push(view.parts.preview);
   } else {
     // The attribute, not the property: an empty src reads back as the page's own address.
     const src = before?.parts.picture?.getAttribute('src') || file.thumb || '';
@@ -380,14 +659,20 @@ export function render() {
     // What load() asks a picture for: a timed video, else anything with a size or pages.
     const coming = !facts || (facts.video_codec && facts.duration) || facts.width || facts.pages;
     view.parts.wait = element('span', { className: coming ? 'spinner' : 'preview-badge', ariaHidden: 'true', textContent: coming ? '' : file.ext.toUpperCase() });
-    const preview = element('div', { className: 'preview' }, view.parts.picture, src ? '' : view.parts.wait);
+    // Focusable, so the player's keys work once the picture is clicked.
+    const preview = element('div', { className: 'preview', tabIndex: -1 }, view.parts.picture, src ? '' : view.parts.wait);
+    view.parts.preview = preview;
+    if (view.media?.tagName === 'VIDEO') {
+      // Moved within this task, so it goes on playing.
+      preview.prepend(view.media);
+      if (before.parts.preview?.classList.contains('media-ready')) preview.classList.add('media-ready');
+    }
     const made = madePicture(file);
     if (made) preview.append(pictureToggle(made));
     parts.push(preview);
   }
   if (timed(file)) {
-    view.parts.clock = element('span', { className: 'clock' });
-    parts.push(element('div', { className: 'clock-line' }, view.parts.clock, element('span', { className: 'muted', textContent: ` / ${time(facts.duration)}` })));
+    parts.push(controls(file));
     parts.push(timeline(file));
   }
   if (facts) {
@@ -395,7 +680,14 @@ export function render() {
     parts.push(view.parts.compare);
   }
   column.replaceChildren(...parts);
-  if (view.parts.timeline) seek(view.at);
+  if (view.parts.timeline) {
+    place();
+    showFrame();
+  }
+  if (view.native && !view.media) attachNative();
+  showPlaying();
+  setSound(session.volume, session.muted);
+  showNote();
   showTrim();
   fillStrip();
   fillWave();
@@ -403,6 +695,21 @@ export function render() {
 }
 
 studio.events.addEventListener('files', render);
+column.addEventListener('keydown', (event) => {
+  if (!view?.parts.play || ownsKey(event.target.tagName) || event.ctrlKey || event.metaKey || event.altKey) return;
+  const actions = {
+    ' ': togglePlay,
+    k: () => (view.media ? view.media.pause() : view.file.wantsPlay && togglePlay()),
+    j: () => setSpeed(nextSpeed(session.speed, -1)),
+    l: () => setSpeed(nextSpeed(session.speed, 1)),
+    ',': () => stepFrame(-1),
+    '.': () => stepFrame(1),
+  };
+  const action = actions[event.key.toLowerCase()];
+  if (!action) return;
+  event.preventDefault();
+  action();
+});
 studio.events.addEventListener('select', render);
 studio.events.addEventListener('trim', (event) => {
   if (view?.file.id !== event.detail) return;

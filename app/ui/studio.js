@@ -100,6 +100,8 @@ export function remove(ids) {
   const gone = new Set(ids.filter((id) => groupOf(byId(id) ?? {}) !== 'converting'));
   if (!gone.size) return;
   for (const id of gone) if (byId(id)?.job) dismissed.add(byId(id).job.id);
+  // A copy made or being made for playing goes with the file.
+  for (const id of gone) invoke('drop_playback_copy', { path: byId(id).path }).catch(() => {});
   for (let index = files.length - 1; index >= 0; index--) if (gone.has(files[index].id)) files.splice(index, 1);
   for (const id of gone) selection.delete(id);
   emit('files');
