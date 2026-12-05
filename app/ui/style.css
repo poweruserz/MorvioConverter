@@ -253,8 +253,9 @@ input.switch:checked::after { inset-inline-start: 17px; background: var(--accent
 .big-wave { height: 70%; }
 .player-line { display: flex; align-items: center; gap: 4px; margin-top: 2px; }
 .player-line .grow { flex: 1; }
-.player-line .volume { width: 90px; accent-color: var(--accent); }
-.clock-line { display: flex; align-items: baseline; gap: 6px; margin-inline: 6px; }
+/* In a narrow window the volume gives way before the clock wraps. */
+.player-line .volume { flex: 0 1 90px; min-width: 40px; accent-color: var(--accent); }
+.clock-line { display: flex; flex: none; align-items: baseline; gap: 6px; margin-inline: 6px; white-space: nowrap; }
 .clock { font-size: 26px; font-weight: 700; letter-spacing: -0.01em; }
 .timeline { position: relative; display: grid; gap: 4px; padding-top: 2px; outline-offset: 4px; touch-action: none; user-select: none; cursor: pointer; }
 .ruler { position: relative; height: 16px; color: var(--muted); font-size: 11px; }
