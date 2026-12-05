@@ -523,3 +523,83 @@ fn a_trim_that_starts_past_the_end_is_refused() {
         "{result:?}"
     );
 }
+
+#[test]
+fn a_playback_copy_of_an_avi_is_h264_at_most_720_tall() {
+    let folder = Folder::new("playback-avi");
+    let avi = folder.0.join("Tatil çiçek.avi");
+    make(
+        &avi,
+        &[
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=s=1920x1080:r=25:d=1",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=d=1",
+            "-c:v",
+            "mpeg4",
+            "-c:a",
+            "mp3",
+        ],
+    );
+    let copy = folder.0.join("1.mp4");
+    let mut fractions = Vec::new();
+    media::playback_copy(
+        &ffmpeg_exe(),
+        &avi,
+        &copy,
+        false,
+        &AtomicBool::new(false),
+        |f| fractions.push(f),
+    )
+    .unwrap();
+    let facts = media::facts(&ffmpeg_exe(), &copy).unwrap();
+    assert_eq!(facts.video_codec.as_deref(), Some("h264"));
+    assert_eq!(facts.audio_codec.as_deref(), Some("aac"));
+    assert_eq!(facts.height, Some(720));
+    assert_eq!(fractions.last(), Some(&1.0));
+}
+
+#[test]
+fn a_playback_copy_of_sound_is_aac() {
+    let folder = Folder::new("playback-sound");
+    let wav = folder.0.join("Şarkı.wav");
+    make(&wav, &["-f", "lavfi", "-i", "sine=d=1"]);
+    let copy = folder.0.join("1.m4a");
+    media::playback_copy(
+        &ffmpeg_exe(),
+        &wav,
+        &copy,
+        true,
+        &AtomicBool::new(false),
+        |_| {},
+    )
+    .unwrap();
+    let facts = media::facts(&ffmpeg_exe(), &copy).unwrap();
+    assert_eq!(facts.audio_codec.as_deref(), Some("aac"));
+    assert_eq!(facts.video_codec, None);
+}
+
+#[test]
+fn a_cancelled_playback_copy_fails_as_cancelled_and_leaves_nothing() {
+    let folder = Folder::new("playback-cancel");
+    let wav = folder.0.join("song.wav");
+    make(&wav, &["-f", "lavfi", "-i", "sine=d=5"]);
+    let copy = folder.0.join("1.m4a");
+    let result = media::playback_copy(
+        &ffmpeg_exe(),
+        &wav,
+        &copy,
+        true,
+        &AtomicBool::new(true),
+        |_| {},
+    );
+    assert!(
+        matches!(result, Err(morvio_core::Error::Cancelled)),
+        "{result:?}"
+    );
+    assert!(!copy.exists());
+}

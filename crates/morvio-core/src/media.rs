@@ -5,6 +5,7 @@ use std::ffi::OsString;
 use std::io::{Cursor, Read};
 use std::path::Path;
 use std::process::Stdio;
+use std::sync::atomic::AtomicBool;
 
 use image::metadata::Orientation;
 use image::{DynamicImage, ImageDecoder, ImageReader};
@@ -471,9 +472,90 @@ pub fn still(ffmpeg: &Path, input: &Path, width: u32) -> Result<Vec<u8>, Error> 
     Ok(jpeg.into_inner())
 }
 
+/// The arguments of a copy the window can play: H.264 at most 720 tall with AAC stereo in MP4, or
+/// AAC alone in M4A, with its index first so it plays while it is read.
+pub fn playback_copy_args(input: &Path, output: &Path, sound_only: bool) -> Vec<String> {
+    // The default log level, not `-v error`: `run_pass` reads the input's duration from it.
+    let mut args = vec!["-y".to_owned(), "-progress".to_owned(), "pipe:1".to_owned()];
+    args.extend(["-i".to_owned(), input.to_string_lossy().into_owned()]);
+    let streams: &[&str] = if sound_only {
+        &["-map", "0:a:0"]
+    } else {
+        &[
+            "-map",
+            "0:v:0",
+            "-map",
+            "0:a:0?",
+            // H.264 in 4:2:0 needs an even height; a 4:2:0 picture is what every window plays.
+            "-vf",
+            "scale=-2:'min(720,ih)',crop=iw:trunc(ih/2)*2",
+            "-pix_fmt",
+            "yuv420p",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "ultrafast",
+            "-crf",
+            "28",
+        ]
+    };
+    let sound = [
+        "-c:a",
+        "aac",
+        "-b:a",
+        "128k",
+        "-ac",
+        "2",
+        "-movflags",
+        "+faststart",
+        "-f",
+        "mp4",
+    ];
+    args.extend(streams.iter().chain(&sound).map(|a| (*a).to_owned()));
+    args.push(output.to_string_lossy().into_owned());
+    args
+}
+
+/// Makes a copy of `input` the window can play at `output`, telling the fraction done. A failed
+/// or cancelled copy leaves no file.
+pub fn playback_copy(
+    ffmpeg: &Path,
+    input: &Path,
+    output: &Path,
+    sound_only: bool,
+    cancel: &AtomicBool,
+    on_fraction: impl FnMut(f32),
+) -> Result<(), Error> {
+    if let Some(path) = [input, output].into_iter().find(|p| p.to_str().is_none()) {
+        return Err(Error::NonUtf8Path(path.to_path_buf()));
+    }
+    let pass = ffmpeg::Pass {
+        name: "Playback copy",
+        args: playback_copy_args(input, output, sound_only),
+        file_to_delete: None,
+    };
+    let result = crate::job::run_pass(ffmpeg, &pass, None, cancel, on_fraction);
+    if result.is_err() {
+        let _ = std::fs::remove_file(output);
+    }
+    result
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn playback_copy_args_ask_for_a_quick_h264_that_plays_from_the_start() {
+        let args = playback_copy_args(Path::new("in.avi"), Path::new("out.mp4"), false);
+        for wanted in ["libx264", "ultrafast", "+faststart", "aac", "128k"] {
+            assert!(
+                args.iter().any(|a| a == wanted),
+                "{wanted} missing from {args:?}"
+            );
+        }
+        assert!(args.iter().any(|a| a.contains("min(720,ih)")));
+    }
 
     /// `ffmpeg -hide_banner -i` of a 4K HEVC .mov with AAC stereo, 3 min 42 s long.
     const SAMPLE_MOV: &str = "Input #0, mov,mp4,m4a,3gp,3g2,mj2, from 'Tatil 2026.mov':
